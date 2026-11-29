@@ -15,9 +15,13 @@ export default function Sidebar({
     >
       {/* Brand Header */}
       <div className="flex items-center gap-3 border-b border-border px-6 py-5">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-lg font-bold text-white shadow-sm">
-          C
-        </div>
+        <img
+          src="/favicon.svg"
+          alt="CampusHub logo"
+          width={36}
+          height={36}
+          className="h-9 w-9 shrink-0 rounded-lg shadow-sm"
+        />
         <div>
           <h2 className="font-sans text-xl font-bold leading-tight text-primary">
             CampusHub
