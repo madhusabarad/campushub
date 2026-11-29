@@ -1,0 +1,12 @@
+{
+  "appId": "com.campushub.app",
+  "appName": "CampusHub",
+  "webDir": "dist",
+  "server": {
+    "url": "http://10.216.249.52:5173",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true
+  }
+}
