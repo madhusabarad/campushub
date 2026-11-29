@@ -1,4 +1,5 @@
 {
+  "_comment": "Demo configuration: the Mac must be running both backend (port 5001) and frontend (port 5173) servers on the same Wi-Fi network.",
   "appId": "com.campushub.app",
   "appName": "CampusHub",
   "webDir": "dist",
