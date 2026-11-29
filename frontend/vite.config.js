@@ -8,6 +8,7 @@ export default defineConfig(({ mode }) => {
   return {
     plugins: [react(), tailwindcss()],
     server: {
+      host: true,
       proxy: {
         '/api': {
           target: env.VITE_API_PROXY || 'http://localhost:5001',
