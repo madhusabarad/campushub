@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import ShopReviews from './ShopReviews'
+import { apiUrl } from './services/apiConfig'
 
 const SHOP_CONFIG = {
   '1': {
@@ -32,7 +34,7 @@ function getToken() {
 async function apiRequest(url, options = {}) {
   const token = getToken()
 
-  const response = await fetch(url, {
+  const response = await fetch(apiUrl(url), {
     ...options,
     headers: {
       'Content-Type': 'application/json',
@@ -55,6 +57,7 @@ async function apiRequest(url, options = {}) {
 }
 
 function Menu({ shopId, onBack, userRole = 'student' }) {
+  const navigate = useNavigate()
   const isStudent = userRole === 'student'
 
   const [shop, setShop] = useState(null)
@@ -134,6 +137,10 @@ function Menu({ shopId, onBack, userRole = 'student' }) {
         }
 
         if (cancelled) return
+        if (matchedShop.category === 'xerox') {
+          navigate('/xerox', { replace: true })
+          return
+        }
         setShop(matchedShop)
 
         const firstPage = await apiRequest(
@@ -176,7 +183,7 @@ function Menu({ shopId, onBack, userRole = 'student' }) {
     return () => {
       cancelled = true
     }
-  }, [shopId])
+  }, [shopId, navigate])
 
   useEffect(() => {
     if (isStudent) {

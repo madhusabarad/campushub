@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { apiUrl } from './services/apiConfig'
 
 const getHeaders = () => {
     const token = localStorage.getItem('campushub_token')
@@ -10,7 +11,7 @@ const getHeaders = () => {
 }
 
 async function apiRequest(url, options = {}) {
-    const response = await fetch(url, {
+    const response = await fetch(apiUrl(url), {
         ...options,
         headers: {
             ...getHeaders(),

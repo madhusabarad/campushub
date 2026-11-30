@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo } from 'react'
+import { apiUrl } from '../services/apiConfig'
 
 const OrderNotificationContext = createContext(null)
 
@@ -143,7 +144,7 @@ export function OrderNotificationProvider({ children, role: roleProp }) {
     }
 
     try {
-      const response = await fetch('/api/orders?limit=20', {
+      const response = await fetch(apiUrl('/api/orders?limit=20'), {
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',

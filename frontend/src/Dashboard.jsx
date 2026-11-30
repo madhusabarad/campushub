@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { apiUrl } from './services/apiConfig'
 
 const SHOP_ICONS = {
     canteen: '🍽️',
@@ -16,7 +17,7 @@ const getHeaders = () => {
 }
 
 async function apiGet(url) {
-    const res = await fetch(url, { headers: getHeaders() })
+    const res = await fetch(apiUrl(url), { headers: getHeaders() })
     const data = await res.json().catch(() => ({}))
     if (!res.ok || data.success === false) {
         throw new Error(data.message || 'Request failed')
@@ -24,11 +25,15 @@ async function apiGet(url) {
     return data
 }
 
-function ShopCard({ shop, onOpenMenu }) {
+function ShopCard({ shop, onOpenMenu, onOpenXerox }) {
+    const isXeroxShop = shop.category === 'xerox'
+
     return (
         <button
             type="button"
-            onClick={() => onOpenMenu(shop._id)}
+            onClick={() =>
+                isXeroxShop && onOpenXerox ? onOpenXerox() : onOpenMenu(shop._id)
+            }
             className="group rounded-2xl border border-[#eadfd2] bg-white p-6 text-left shadow-sm transition hover:-translate-y-1 hover:shadow-lg"
         >
             <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#f7e7d5] text-2xl">
@@ -326,6 +331,7 @@ function Dashboard({ onOpenMenu, onOpenCart, onOpenOrders, onOpenXerox, onLogout
                                     key={shop._id}
                                     shop={shop}
                                     onOpenMenu={onOpenMenu}
+                                    onOpenXerox={onOpenXerox}
                                 />
                             ))}
                         </div>

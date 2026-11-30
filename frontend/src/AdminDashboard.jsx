@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { apiUrl } from './services/apiConfig'
 import {
   BarChart,
   Bar,
@@ -24,7 +25,7 @@ const getHeaders = () => {
 }
 
 async function apiGet(url) {
-  const res = await fetch(url, { headers: getHeaders() })
+  const res = await fetch(apiUrl(url), { headers: getHeaders() })
   const data = await res.json().catch(() => ({}))
   if (!res.ok || data.success === false) {
     throw new Error(data.message || 'Request failed')
