@@ -1,7 +1,8 @@
 import axios from 'axios';
+import { apiUrl } from './apiConfig';
 
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: apiUrl('/api'),
 });
 
 // Automatically attach login token

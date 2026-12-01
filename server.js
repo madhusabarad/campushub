@@ -1,4 +1,5 @@
 require('dotenv').config();
+const path = require('path');
 
 const jwt = require('jsonwebtoken');
 const Shop = require('./models/Shop');
@@ -8,6 +9,7 @@ const reviewRoutes = require('./routes/reviewRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
 
 const express = require('express');
+const cors = require('cors');
 const http = require('http');
 const { Server } = require('socket.io');
 
@@ -30,20 +32,46 @@ connectDB();
 const app = express();
 const server = http.createServer(app);
 
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin.replace(/\/+$/, ''))) {
+      return callback(null, true);
+    }
+
+    const error = new Error('Not allowed by CORS');
+    error.status = 403;
+    return callback(error);
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+};
+
 // Socket.io setup
 const io = new Server(server, {
   cors: {
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: allowedOrigins,
     methods: ['GET', 'POST', 'PATCH'],
+    credentials: true,
   },
 });
 
 // Make Socket.io available to controllers
 app.set('io', io);
 
+// Enable CORS for Express routes
+app.use(cors(corsOptions));
+
 // Body parsers
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
+
+// Payment proof screenshots are served exclusively via authenticated GET /api/orders/:id/payment-proof
 
 // Routes
 app.use('/api', healthRoutes);
