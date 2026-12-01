@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import ThemeToggle from './components/ThemeToggle'
+import PaymentProofModal from './components/PaymentProofModal'
+import { apiUrl } from './services/apiConfig'
 
 const getHeaders = () => {
     const token = localStorage.getItem('campushub_token')
@@ -11,7 +13,7 @@ const getHeaders = () => {
 }
 
 async function apiRequest(url, options = {}) {
-    const response = await fetch(url, {
+    const response = await fetch(apiUrl(url), {
         ...options,
         headers: {
             ...getHeaders(),
@@ -93,6 +95,7 @@ function ShopkeeperDashboard({ onLogout }) {
     const [error, setError] = useState('')
     const [actionMessage, setActionMessage] = useState('')
     const [actionError, setActionError] = useState('')
+    const [proofOrder, setProofOrder] = useState(null)
     const [updatingOrderId, setUpdatingOrderId] = useState(null)
     const [selectedStatusFilter, setSelectedStatusFilter] = useState('all')
 
@@ -162,8 +165,11 @@ function ShopkeeperDashboard({ onLogout }) {
         }
     }
 
-    const handleUpdatePayment = async (orderId, action) => {
+    const handleUpdatePayment = async (orderId, action, confirmMessage = '') => {
         let reason = ''
+        if (action === 'confirm' && confirmMessage) {
+            if (!window.confirm(confirmMessage)) return
+        }
         if (action === 'reject') {
             reason = window.prompt('Please enter rejection reason (e.g., Invalid screenshot or UTR mismatch):')
             if (reason === null) return
@@ -571,14 +577,13 @@ function ShopkeeperDashboard({ onLogout }) {
                                                     )}
                                                 </div>
                                                 {order.paymentProof && (
-                                                    <a
-                                                        href={order.paymentProof}
-                                                        target="_blank"
-                                                        rel="noopener noreferrer"
-                                                        className="font-semibold text-primary hover:underline"
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => setProofOrder(order)}
+                                                        className="cursor-pointer font-semibold text-primary hover:underline"
                                                     >
                                                         View Payment Screenshot ↗
-                                                    </a>
+                                                    </button>
                                                 )}
                                             </div>
 
@@ -600,6 +605,37 @@ function ShopkeeperDashboard({ onLogout }) {
                                                     </button>
                                                 </div>
                                             )}
+                                        </div>
+                                    )}
+
+                                    {(!order.paymentMethod ||
+                                        order.paymentMethod === 'counter' ||
+                                        order.paymentMethod === 'pay_at_counter') &&
+                                        order.status === 'ready' &&
+                                        order.paymentStatus !== 'paid' && (
+                                        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-amber-50/70 dark:bg-amber-950/30 p-4 text-xs">
+                                            <div>
+                                                <p className="font-bold text-amber-900 dark:text-amber-200">
+                                                    Counter Payment Required Before Completion
+                                                </p>
+                                                <p className="mt-0.5 text-amber-800 dark:text-amber-300">
+                                                    Collect ₹{order.totalAmount ?? 0} at the counter and confirm receipt before marking this order completed.
+                                                </p>
+                                            </div>
+                                            <button
+                                                type="button"
+                                                disabled={updatingOrderId !== null}
+                                                onClick={() =>
+                                                    handleUpdatePayment(
+                                                        order._id,
+                                                        'confirm',
+                                                        `Confirm receipt of ₹${order.totalAmount ?? 0} for counter order ${order.orderToken || ''}?`,
+                                                    )
+                                                }
+                                                className="cursor-pointer rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"
+                                            >
+                                                Confirm Counter Payment
+                                            </button>
                                         </div>
                                     )}
 
@@ -641,27 +677,63 @@ function ShopkeeperDashboard({ onLogout }) {
 
                                         <div>
                                             {config ? (
-                                                <button
-                                                    type="button"
-                                                    disabled={isUpdating || updatingOrderId !== null}
-                                                    onClick={() =>
-                                                        handleUpdateStatus(
-                                                            order._id,
-                                                            config.nextStatus,
-                                                            order.orderToken,
-                                                        )
-                                                    }
-                                                    className={`flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${config.buttonClass}`}
-                                                >
-                                                    {isUpdating ? (
-                                                        <>
-                                                            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
-                                                            Updating...
-                                                        </>
-                                                    ) : (
-                                                        config.buttonLabel
-                                                    )}
-                                                </button>
+                                                (() => {
+                                                    const isCounterOrder =
+                                                        !order.paymentMethod ||
+                                                        order.paymentMethod === 'counter' ||
+                                                        order.paymentMethod === 'pay_at_counter'
+                                                    const awaitingUpiVerification =
+                                                        order.status === 'placed' &&
+                                                        config.nextStatus === 'preparing' &&
+                                                        order.paymentMethod === 'upi' &&
+                                                        order.paymentStatus !== 'paid'
+                                                    const awaitingCounterPayment =
+                                                        order.status === 'ready' &&
+                                                        config.nextStatus === 'completed' &&
+                                                        isCounterOrder &&
+                                                        order.paymentStatus !== 'paid'
+
+                                                    return (
+                                                        <div className="flex flex-col items-end gap-1.5">
+                                                            <button
+                                                                type="button"
+                                                                disabled={
+                                                                    isUpdating ||
+                                                                    updatingOrderId !== null ||
+                                                                    awaitingUpiVerification ||
+                                                                    awaitingCounterPayment
+                                                                }
+                                                                onClick={() =>
+                                                                    handleUpdateStatus(
+                                                                        order._id,
+                                                                        config.nextStatus,
+                                                                        order.orderToken,
+                                                                    )
+                                                                }
+                                                                className={`flex items-center gap-2 rounded-xl px-5 py-2.5 text-sm font-bold shadow-sm transition disabled:cursor-not-allowed disabled:opacity-50 ${config.buttonClass}`}
+                                                            >
+                                                                {isUpdating ? (
+                                                                    <>
+                                                                        <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+                                                                        Updating...
+                                                                    </>
+                                                                ) : (
+                                                                    config.buttonLabel
+                                                                )}
+                                                            </button>
+                                                            {awaitingUpiVerification && (
+                                                                <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                                                                    Verify UPI payment before preparing
+                                                                </span>
+                                                            )}
+                                                            {awaitingCounterPayment && (
+                                                                <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                                                                    Confirm counter payment before completing
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                    )
+                                                })()
                                             ) : (
                                                 <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-text">
                                                     ✓ Final State
@@ -675,6 +747,9 @@ function ShopkeeperDashboard({ onLogout }) {
                     </div>
                 )}
             </div>
+            {proofOrder && (
+                <PaymentProofModal order={proofOrder} onClose={() => setProofOrder(null)} />
+            )}
         </main>
     )
 }

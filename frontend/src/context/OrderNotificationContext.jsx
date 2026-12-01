@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react'
 import { buildStatusNotification } from '../utils/orderTimeline'
+import { apiUrl } from '../services/apiConfig'
 
 const OrderNotificationContext = createContext(null)
 
@@ -140,13 +141,13 @@ export function OrderNotificationProvider({ children, role: roleProp }) {
 
     try {
       const [response, shopsRes] = await Promise.all([
-        fetch('/api/orders?limit=10', {
+        fetch(apiUrl('/api/orders?limit=10'), {
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
           },
         }),
-        fetch('/api/shops?limit=100').catch(() => null),
+        fetch(apiUrl('/api/shops?limit=100')).catch(() => null),
       ])
 
       if (!response.ok) {

@@ -23,6 +23,7 @@ import AdminOrders from './AdminOrders'
 import AppLayout from './components/AppLayout'
 import ThemeToggle from './components/ThemeToggle'
 import { OrderNotificationProvider } from './context/OrderNotificationContext'
+import { apiUrl } from './services/apiConfig'
 import './App.css'
 
 // Decode a JWT payload without external library (base64url -> JSON)
@@ -142,7 +143,7 @@ function LoginPage({ onLogin }) {
             password: formData.password,
           }
 
-      const response = await fetch(endpoint, {
+      const response = await fetch(apiUrl(endpoint), {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -357,6 +358,31 @@ function LoginPage({ onLogin }) {
               >
                 {isSignup ? 'Login' : 'Sign up'}
               </button>
+            </div>
+
+            <div className="mt-6 border-t border-[#eadfd2] pt-5">
+              <a
+                href="/CampusHub.apk"
+                download="CampusHub.apk"
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#eadfd2] bg-[#fffaf4] px-4 py-3 text-sm font-semibold text-[#7b1e1e] transition hover:border-[#7b1e1e] hover:bg-[#f7f0e6]"
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  className="h-4 w-4 shrink-0"
+                  aria-hidden="true"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="7 10 12 15 17 10" />
+                  <line x1="12" y1="15" x2="12" y2="3" />
+                </svg>
+                <span>Download Android App</span>
+              </a>
             </div>
           </div>
         </div>

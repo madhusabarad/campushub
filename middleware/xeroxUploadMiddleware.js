@@ -3,12 +3,7 @@ const multer = require('multer');
 const path = require('path');
 const fs = require('fs');
 const crypto = require('crypto');
-
-const uploadDirectory = path.join(
-    process.cwd(),
-    'private_uploads',
-    'xerox'
-);
+const { xeroxUploadDir: uploadDirectory } = require('../config/storage');
 
 fs.mkdirSync(uploadDirectory, { recursive: true });
 

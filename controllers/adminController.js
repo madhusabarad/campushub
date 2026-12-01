@@ -125,7 +125,7 @@ const assignShopkeeper = async (req, res) => {
 // @access Admin
 const getAllOrders = async (req, res) => {
     try {
-        const orders = await Order.find()
+        const orders = await Order.find({ status: { $ne: 'pending_checkout' } })
             .populate('userId', 'name email collegeId role')
             .populate('shopId', 'name category isOpen')
             .sort({ createdAt: -1 })
@@ -165,6 +165,7 @@ const getAdminStats = async (req, res) => {
             completedOrders,
             cancelledOrders,
             orderTotals,
+            collectedRevenueTotals,
             revenuePerShop,
             popularItems,
             dailyOrders,
@@ -176,16 +177,20 @@ const getAdminStats = async (req, res) => {
             User.countDocuments({ role: 'admin' }),
             Shop.countDocuments(),
             Shop.countDocuments({ isOpen: true }),
-            Order.countDocuments(),
+            Order.countDocuments({ status: { $ne: 'pending_checkout' } }),
             Order.countDocuments({ status: 'placed' }),
             Order.countDocuments({ status: 'preparing' }),
             Order.countDocuments({ status: 'ready' }),
             Order.countDocuments({ status: 'completed' }),
             Order.countDocuments({ status: 'cancelled' }),
 
-            // Exclude cancelled orders from order value.
+            // Order value statistics across confirmed (non-cancelled, non-pending_checkout) orders.
             Order.aggregate([
-                { $match: { status: { $ne: 'cancelled' } } },
+                {
+                    $match: {
+                        status: { $nin: ['cancelled', 'pending_checkout'] },
+                    },
+                },
                 {
                     $group: {
                         _id: null,
@@ -194,9 +199,30 @@ const getAdminStats = async (req, res) => {
                 },
             ]),
 
-            // Revenue per shop, including shops with no qualifying orders.
+            // Collected revenue includes only confirmed paid orders.
             Order.aggregate([
-                { $match: { status: { $ne: 'cancelled' } } },
+                {
+                    $match: {
+                        status: { $nin: ['cancelled', 'pending_checkout'] },
+                        paymentStatus: 'paid',
+                    },
+                },
+                {
+                    $group: {
+                        _id: null,
+                        collectedRevenue: { $sum: '$totalAmount' },
+                    },
+                },
+            ]),
+
+            // Revenue per shop includes only confirmed paid orders.
+            Order.aggregate([
+                {
+                    $match: {
+                        status: { $nin: ['cancelled', 'pending_checkout'] },
+                        paymentStatus: 'paid',
+                    },
+                },
                 {
                     $group: {
                         _id: '$shopId',
@@ -230,9 +256,14 @@ const getAdminStats = async (req, res) => {
                 { $sort: { revenue: -1, shopName: 1 } },
             ]),
 
-            // Rank items by total quantity ordered.
+            // Rank items by total quantity ordered from confirmed paid orders.
             Order.aggregate([
-                { $match: { status: { $ne: 'cancelled' } } },
+                {
+                    $match: {
+                        status: { $nin: ['cancelled', 'pending_checkout'] },
+                        paymentStatus: 'paid',
+                    },
+                },
                 { $unwind: '$items' },
                 {
                     $group: {
@@ -264,10 +295,11 @@ const getAdminStats = async (req, res) => {
                 { $limit: 10 },
             ]),
 
-            // Count orders per calendar day (UTC).
+            // Count orders per calendar day (UTC), excluding abandoned pending_checkout.
             Order.aggregate([
                 {
                     $match: {
+                        status: { $ne: 'pending_checkout' },
                         createdAt: { $type: 'date' },
                     },
                 },
@@ -328,6 +360,7 @@ const getAdminStats = async (req, res) => {
                     cancelled: cancelledOrders,
                 },
                 totalOrderValue: orderTotals[0]?.totalOrderValue || 0,
+                collectedRevenue: collectedRevenueTotals[0]?.collectedRevenue || 0,
                 revenuePerShop: completeRevenuePerShop,
                 popularItems,
                 dailyOrders,

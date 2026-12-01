@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import Button from './Button'
 import Card from './Card'
+import { apiUrl } from '../services/apiConfig'
 
 const FALLBACK_UPI_ID = '9740531501-q8ba@ybl'
 
@@ -39,7 +40,7 @@ export default function UPIPaymentForm({
     if (!shopId) return
 
     let cancelled = false
-    fetch('/api/shops?limit=100')
+    fetch(apiUrl('/api/shops?limit=100'))
       .then((res) => res.json())
       .then((data) => {
         if (!cancelled && data.success && Array.isArray(data.data)) {
@@ -124,7 +125,7 @@ export default function UPIPaymentForm({
 
       const token = localStorage.getItem('campushub_token')
 
-      const res = await fetch(`/api/orders/${targetId}/payment-proof`, {
+      const res = await fetch(apiUrl(`/api/orders/${targetId}/payment-proof`), {
         method: 'POST',
         headers: {
           ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -146,9 +147,40 @@ export default function UPIPaymentForm({
     }
   }
 
-  const handlePayAtCounter = () => {
-    // Counter payment: existing flow, no proof upload needed
-    onSuccess(order)
+  const handlePayAtCounter = async () => {
+    if (isSubmitting) return
+
+    const targetId = order?._id || order?.id
+    if (!targetId) {
+      setServerError('Order reference is missing. Please retry from cart.')
+      return
+    }
+
+    setIsSubmitting(true)
+    setServerError('')
+
+    try {
+      const token = localStorage.getItem('campushub_token')
+      const res = await fetch(apiUrl(`/api/orders/${targetId}/confirm-counter`), {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+      })
+
+      const data = await res.json().catch(() => ({}))
+
+      if (!res.ok || data.success === false) {
+        throw new Error(data.message || 'Unable to confirm counter order.')
+      }
+
+      onSuccess(data.data || order)
+    } catch (err) {
+      setServerError(err.message || 'Server error while confirming order.')
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   const isSubmitDisabled =
@@ -243,18 +275,25 @@ export default function UPIPaymentForm({
           <div>
             <h3 className="text-base font-bold text-text">Pay Directly at Outlet Counter</h3>
             <p className="mt-1 text-xs text-muted-text max-w-sm mx-auto">
-              Your order is placed! You can pay ₹{amount} using cash, card, or UPI directly when picking up your food at {shopName}.
+              Confirm your order to pay ₹{amount} using cash, card, or UPI directly when picking up your food at {shopName}.
             </p>
           </div>
+          {serverError && (
+            <div role="alert" className="rounded-xl border border-danger/30 bg-danger/10 p-3 text-xs font-medium text-danger text-left">
+              {serverError}
+            </div>
+          )}
           <div className="pt-2">
             <Button
               type="button"
               variant="primary"
               size="lg"
               fullWidth
+              disabled={isSubmitting}
+              loading={isSubmitting}
               onClick={handlePayAtCounter}
             >
-              Confirm & Go to My Orders →
+              {isSubmitting ? 'Confirming Order...' : 'Confirm & Go to My Orders →'}
             </Button>
           </div>
         </div>

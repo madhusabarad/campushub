@@ -11,6 +11,7 @@ import {
   calculateOrderPricing,
   formatCurrency,
 } from './utils/checkoutPayment'
+import { apiUrl } from './services/apiConfig'
 
 const getHeaders = () => {
   const token = localStorage.getItem('campushub_token')
@@ -22,7 +23,7 @@ const getHeaders = () => {
 }
 
 async function apiRequest(url, options = {}) {
-  const response = await fetch(url, {
+  const response = await fetch(apiUrl(url), {
     ...options,
     headers: {
       ...getHeaders(),
@@ -81,7 +82,7 @@ function Cart({ onBack = () => {} }) {
     let resolvedShop = null
     if (firstShopId) {
       try {
-        const shopsRes = await fetch('/api/shops?limit=100')
+        const shopsRes = await fetch(apiUrl('/api/shops?limit=100'))
         const shopsData = await shopsRes.json()
         if (shopsData.success && Array.isArray(shopsData.data)) {
           resolvedShop =
@@ -219,6 +220,7 @@ function Cart({ onBack = () => {} }) {
         method: 'POST',
         body: JSON.stringify({
           notes: orderNotes.trim() || undefined,
+          checkoutPending: true,
         }),
       })
 
@@ -234,7 +236,7 @@ function Cart({ onBack = () => {} }) {
 
       if ((!finalShop || !finalShop.upiId) && targetShopId) {
         try {
-          const shopsRes = await fetch('/api/shops?limit=100')
+          const shopsRes = await fetch(apiUrl('/api/shops?limit=100'))
           const shopsData = await shopsRes.json()
           if (shopsData.success && Array.isArray(shopsData.data)) {
             const matched = shopsData.data.find(
@@ -262,15 +264,7 @@ function Cart({ onBack = () => {} }) {
 
       setOrderSuccess(placedOrder)
       setCompletedItems([...cartItems])
-      setCartItems([])
       setCheckoutStage('payment')
-
-      if (notifyOrderStatus && placedOrder._id) {
-        notifyOrderStatus(placedOrder)
-      }
-      if (refreshOrders) {
-        refreshOrders()
-      }
     } catch (err) {
       setActionError(err.message || 'Failed to place order. Please try again.')
     } finally {
@@ -472,6 +466,7 @@ function Cart({ onBack = () => {} }) {
               showCounterOption={true}
               onSuccess={(finalOrder) => {
                 const updated = finalOrder || orderSuccess
+                setCartItems([])
                 setOrderSuccess(updated)
                 setPaymentDetails({
                   method:
@@ -482,15 +477,14 @@ function Cart({ onBack = () => {} }) {
                   utr: updated.paymentUtr,
                 })
                 setCheckoutStage('success')
+                if (notifyOrderStatus && updated._id) {
+                  notifyOrderStatus(updated)
+                }
                 if (refreshOrders) refreshOrders()
               }}
               onCancel={() => {
-                // Counter payment fallback
-                setPaymentDetails({
-                  method: 'Pay at Counter',
-                  amount: orderSuccess.totalAmount ?? totalAmount,
-                })
-                setCheckoutStage('success')
+                setCheckoutStage('checkout')
+                setActionError('')
               }}
             />
           </div>
@@ -923,7 +917,7 @@ function Cart({ onBack = () => {} }) {
                             loading={submittingOrder}
                             onClick={handlePlaceOrder}
                           >
-                            {submittingOrder ? 'Placing Order...' : 'Place Order →'}
+                            {submittingOrder ? 'Preparing Checkout...' : 'Proceed to Payment →'}
                           </Button>
                         </div>
 
