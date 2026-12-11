@@ -104,8 +104,9 @@ app.use((req, res, next) => {
 // Centralized error handler
 app.use(errorHandler);
 
-// Socket.io JWT authentication
-io.use((socket, next) => {
+// Socket.io JWT authentication (verifies live user & tokenVersion)
+const User = require('./models/User');
+io.use(async (socket, next) => {
   const token =
     socket.handshake.auth?.token ||
     socket.handshake.headers.authorization?.split(' ')[1];
@@ -116,7 +117,13 @@ io.use((socket, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    socket.user = decoded;
+    const currentUser = await User.findById(decoded.id).select('role tokenVersion').lean();
+
+    if (!currentUser || (decoded.tokenVersion ?? 0) !== (currentUser.tokenVersion ?? 0)) {
+      return next(new Error('Session invalidated'));
+    }
+
+    socket.user = { ...decoded, role: currentUser.role };
     next();
   } catch (error) {
     next(new Error('Invalid or expired token'));

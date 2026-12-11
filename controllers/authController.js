@@ -1,7 +1,33 @@
 
+const crypto = require('crypto');
 const User = require('../models/User');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const emailService = require('../utils/emailService');
+
+const OTP_EXPIRY_MS = 10 * 60 * 1000;
+const OTP_RESEND_COOLDOWN_MS = 60 * 1000;
+const MAX_OTP_ATTEMPTS = 5;
+const GENERIC_FORGOT_MESSAGE =
+  'If an account with that email exists, a password reset code has been sent.';
+
+function getOtpHmacSecret() {
+  const secret =
+    process.env.NODE_ENV === 'production'
+      ? process.env.OTP_HMAC_SECRET
+      : process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('OTP_HMAC_SECRET is not configured.');
+  }
+  return secret;
+}
+
+function hashResetOtp(email, otp) {
+  return crypto
+    .createHmac('sha256', getOtpHmacSecret())
+    .update(`${String(email).trim().toLowerCase()}:${String(otp).trim()}`)
+    .digest('hex');
+}
 
 // ─── Register ────────────────────────────────────────────────────────────────
 // POST /api/auth/register
@@ -105,7 +131,7 @@ const login = async (req, res) => {
 
     // Sign JWT
     const token = jwt.sign(
-      { id: user._id, role: user.role },
+      { id: user._id, role: user.role, tokenVersion: user.tokenVersion || 0 },
       process.env.JWT_SECRET,
       { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
     );
@@ -129,4 +155,178 @@ const login = async (req, res) => {
   }
 };
 
-module.exports = { register, login };
+// ─── Forgot Password ─────────────────────────────────────────────────────────
+// POST /api/auth/forgot-password
+const forgotPassword = async (req, res) => {
+  try {
+    const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+
+    if (!rawEmail || !/^\S+@\S+\.\S+$/.test(rawEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid email address.',
+      });
+    }
+
+    const otp = String(crypto.randomInt(100000, 1000000));
+    const otpHash = hashResetOtp(rawEmail, otp);
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + OTP_EXPIRY_MS);
+    const cooldownCutoff = new Date(now.getTime() - OTP_RESEND_COOLDOWN_MS);
+
+    // Atomically enforce 60-second resend cooldown and acquire OTP slot
+    const user = await User.findOneAndUpdate(
+      {
+        email: rawEmail,
+        $or: [
+          { resetOtpLastSentAt: null },
+          { resetOtpLastSentAt: { $exists: false } },
+          { resetOtpLastSentAt: { $lte: cooldownCutoff } },
+        ],
+      },
+      {
+        $set: {
+          resetOtpHash: otpHash,
+          resetOtpExpiresAt: expiresAt,
+          resetOtpAttempts: 0,
+          resetOtpLastSentAt: now,
+        },
+      },
+      { new: true }
+    );
+
+    if (!user) {
+      return res.status(200).json({
+        success: true,
+        message: GENERIC_FORGOT_MESSAGE,
+      });
+    }
+
+    try {
+      await emailService.sendPasswordResetOtp({
+        email: user.email,
+        name: user.name,
+        otp,
+      });
+    } catch (mailError) {
+      // Clear OTP state on delivery failure while returning generic 200 to prevent enumeration
+      await User.updateOne(
+        { _id: user._id },
+        {
+          $set: {
+            resetOtpHash: null,
+            resetOtpExpiresAt: null,
+            resetOtpAttempts: 0,
+            resetOtpLastSentAt: null,
+          },
+        }
+      );
+      console.error('Forgot password email delivery failed:', mailError.message);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: GENERIC_FORGOT_MESSAGE,
+    });
+  } catch (error) {
+    console.error('Forgot password error:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error while processing password reset request.',
+    });
+  }
+};
+
+// ─── Reset Password ──────────────────────────────────────────────────────────
+// POST /api/auth/reset-password
+const resetPassword = async (req, res) => {
+  try {
+    const rawEmail = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const rawOtp = typeof req.body?.otp === 'string' ? req.body.otp.trim() : '';
+    const newPassword = typeof req.body?.newPassword === 'string' ? req.body.newPassword : '';
+
+    if (!rawEmail || !/^\S+@\S+\.\S+$/.test(rawEmail)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid email address.',
+      });
+    }
+
+    if (!/^\d{6}$/.test(rawOtp)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid 6-digit verification code.',
+      });
+    }
+
+    if (newPassword.length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be at least 6 characters long.',
+      });
+    }
+
+    const expectedHash = hashResetOtp(rawEmail, rawOtp);
+    const now = new Date();
+    const salt = await bcrypt.genSalt(10);
+    const hashedPassword = await bcrypt.hash(newPassword, salt);
+
+    // Atomically verify OTP, expiry, attempt limit, consume OTP (single-use),
+    // update password, and increment tokenVersion to invalidate all prior sessions.
+    const updatedUser = await User.findOneAndUpdate(
+      {
+        email: rawEmail,
+        resetOtpHash: expectedHash,
+        resetOtpExpiresAt: { $gt: now },
+        resetOtpAttempts: { $lt: MAX_OTP_ATTEMPTS },
+      },
+      {
+        $set: {
+          password: hashedPassword,
+          resetOtpHash: null,
+          resetOtpExpiresAt: null,
+          resetOtpAttempts: 0,
+          resetOtpLastSentAt: null,
+        },
+        $inc: { tokenVersion: 1 },
+      },
+      { new: true }
+    );
+
+    if (!updatedUser) {
+      // Increment failed attempt counter for active reset codes without leaking account status
+      await User.updateOne(
+        {
+          email: rawEmail,
+          resetOtpHash: { $ne: null },
+          resetOtpAttempts: { $lt: MAX_OTP_ATTEMPTS },
+        },
+        { $inc: { resetOtpAttempts: 1 } }
+      );
+
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid or expired verification code.',
+      });
+    }
+
+    // Disconnect active Socket.IO connections for this user
+    const io = req.app?.get('io');
+    if (io && typeof io.in === 'function') {
+      io.in(`user:${updatedUser._id}`).disconnectSockets(true);
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: 'Password reset successfully. Please log in with your new password.',
+    });
+  } catch (error) {
+    console.error('Reset password error:', error.message);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error while resetting password.',
+    });
+  }
+};
+
+module.exports = { register, login, forgotPassword, resetPassword, hashResetOtp };

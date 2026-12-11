@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Routes,
   Route,
@@ -114,6 +114,108 @@ function LoginPage({ onLogin }) {
   })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [forgotStage, setForgotStage] = useState(null) // null | 'request' | 'reset'
+  const [resetEmail, setResetEmail] = useState('')
+  const [resetOtp, setResetOtp] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [resendCooldown, setResendCooldown] = useState(0)
+
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+    const timer = setTimeout(() => setResendCooldown((c) => Math.max(0, c - 1)), 1000)
+    return () => clearTimeout(timer)
+  }, [resendCooldown])
+
+  const openForgotPassword = () => {
+    setResetEmail(formData.email.trim())
+    setResetOtp('')
+    setNewPassword('')
+    setConfirmPassword('')
+    setError('')
+    setForgotStage('request')
+  }
+
+  const handleRequestOtp = async (e) => {
+    if (e) e.preventDefault()
+    setLoading(true)
+    setError('')
+
+    try {
+      const response = await fetch(apiUrl('/api/auth/forgot-password'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: resetEmail.trim() }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to send verification code.')
+      }
+
+      setResendCooldown(60)
+      setForgotStage('reset')
+      setError(
+        data.message ||
+          'If an account with that email exists, a password reset code has been sent.'
+      )
+    } catch (err) {
+      setError(err.message || 'Unable to send verification code.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleResetPasswordSubmit = async (e) => {
+    e.preventDefault()
+    setError('')
+
+    if (!/^\d{6}$/.test(resetOtp.trim())) {
+      setError('Please enter the 6-digit verification code.')
+      return
+    }
+    if (newPassword.length < 6) {
+      setError('New password must be at least 6 characters long.')
+      return
+    }
+    if (newPassword !== confirmPassword) {
+      setError('Passwords do not match.')
+      return
+    }
+
+    setLoading(true)
+    try {
+      const response = await fetch(apiUrl('/api/auth/reset-password'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: resetEmail.trim(),
+          otp: resetOtp.trim(),
+          newPassword,
+        }),
+      })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) {
+        throw new Error(data.message || 'Unable to reset password.')
+      }
+
+      setForgotStage(null)
+      setIsSignup(false)
+      setFormData({
+        name: '',
+        email: resetEmail.trim(),
+        password: '',
+        collegeId: '',
+      })
+      setResetOtp('')
+      setNewPassword('')
+      setConfirmPassword('')
+      setError(data.message || 'Password reset successfully. Please log in.')
+    } catch (err) {
+      setError(err.message || 'Unable to reset password.')
+    } finally {
+      setLoading(false)
+    }
+  }
 
   const handleChange = (e) => {
     setFormData({
@@ -239,17 +341,31 @@ function LoginPage({ onLogin }) {
           <div className="w-full max-w-md mx-auto">
             <div className="mb-8">
               <p className="text-sm uppercase tracking-[0.2em] text-accent mb-2">
-                {isSignup ? 'Create account' : 'Welcome back'}
+                {forgotStage
+                  ? 'Account Recovery'
+                  : isSignup
+                    ? 'Create account'
+                    : 'Welcome back'}
               </p>
 
               <h2 className="text-3xl font-bold text-text">
-                {isSignup ? 'Join CampusHub' : 'Sign in to CampusHub'}
+                {forgotStage === 'request'
+                  ? 'Forgot Password'
+                  : forgotStage === 'reset'
+                    ? 'Reset Password'
+                    : isSignup
+                      ? 'Join CampusHub'
+                      : 'Sign in to CampusHub'}
               </h2>
 
               <p className="text-muted-text mt-2">
-                {isSignup
-                  ? 'Create your account to get started.'
-                  : 'Enter your details to continue.'}
+                {forgotStage === 'request'
+                  ? 'Enter your registered email to receive a 6-digit verification code.'
+                  : forgotStage === 'reset'
+                    ? 'Enter the 6-digit code sent to your email and choose a new password.'
+                    : isSignup
+                      ? 'Create your account to get started.'
+                      : 'Enter your details to continue.'}
               </p>
             </div>
 
@@ -257,7 +373,7 @@ function LoginPage({ onLogin }) {
               <div
                 role="status"
                 className={`mb-5 rounded-xl border px-4 py-3 text-sm ${
-                  error.includes('successfully')
+                  error.includes('successfully') || error.includes('sent')
                     ? 'border-green-300 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-300'
                     : 'border-red-300 bg-red-50 text-red-800 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300'
                 }`}
@@ -266,6 +382,148 @@ function LoginPage({ onLogin }) {
               </div>
             )}
 
+            {forgotStage === 'request' ? (
+              <form onSubmit={handleRequestOtp} className="space-y-4">
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-text">
+                    Registered Email
+                  </label>
+                  <input
+                    type="email"
+                    value={resetEmail}
+                    onChange={(e) => {
+                      setResetEmail(e.target.value)
+                      setError('')
+                    }}
+                    required
+                    placeholder="Enter your registered campus email"
+                    className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-text placeholder:text-muted-text/50 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full rounded-xl bg-primary px-4 py-3.5 font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                >
+                  {loading ? 'Sending Code...' : 'Send Verification Code'}
+                </button>
+
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotStage(null)
+                      setError('')
+                    }}
+                    className="text-sm font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    ← Back to Login
+                  </button>
+                </div>
+              </form>
+            ) : forgotStage === 'reset' ? (
+              <form onSubmit={handleResetPasswordSubmit} className="space-y-4">
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-text">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    value={resetEmail}
+                    onChange={(e) => setResetEmail(e.target.value)}
+                    required
+                    className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-text placeholder:text-muted-text/50 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+
+                <div>
+                  <div className="mb-2 flex items-center justify-between">
+                    <label className="block text-sm font-semibold text-text">
+                      6-Digit Code
+                    </label>
+                    <button
+                      type="button"
+                      disabled={loading || resendCooldown > 0}
+                      onClick={() => handleRequestOtp()}
+                      className="text-xs font-semibold text-primary hover:underline disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                    >
+                      {resendCooldown > 0 ? `Resend in ${resendCooldown}s` : 'Resend Code'}
+                    </button>
+                  </div>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={resetOtp}
+                    onChange={(e) => {
+                      setResetOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
+                      setError('')
+                    }}
+                    required
+                    placeholder="Enter 6-digit code"
+                    className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm tracking-[0.25em] font-mono text-text placeholder:text-muted-text/50 placeholder:tracking-normal outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-text">
+                    New Password
+                  </label>
+                  <input
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => {
+                      setNewPassword(e.target.value)
+                      setError('')
+                    }}
+                    required
+                    minLength={6}
+                    placeholder="At least 6 characters"
+                    className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-text placeholder:text-muted-text/50 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+
+                <div>
+                  <label className="mb-2 block text-sm font-semibold text-text">
+                    Confirm New Password
+                  </label>
+                  <input
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value)
+                      setError('')
+                    }}
+                    required
+                    minLength={6}
+                    placeholder="Re-enter new password"
+                    className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-text placeholder:text-muted-text/50 outline-none transition focus:border-primary focus:ring-2 focus:ring-primary/20"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="w-full rounded-xl bg-primary px-4 py-3.5 font-semibold text-white transition hover:bg-primary-hover disabled:cursor-not-allowed disabled:opacity-60 cursor-pointer"
+                >
+                  {loading ? 'Resetting Password...' : 'Reset Password'}
+                </button>
+
+                <div className="text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setForgotStage(null)
+                      setError('')
+                    }}
+                    className="text-sm font-semibold text-primary hover:underline cursor-pointer"
+                  >
+                    ← Back to Login
+                  </button>
+                </div>
+              </form>
+            ) : (
             <form onSubmit={handleSubmit} className="space-y-4">
               {isSignup && (
                 <div>
@@ -300,9 +558,20 @@ function LoginPage({ onLogin }) {
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-semibold text-text">
-                  Password
-                </label>
+                <div className="mb-2 flex items-center justify-between">
+                  <label className="block text-sm font-semibold text-text">
+                    Password
+                  </label>
+                  {!isSignup && (
+                    <button
+                      type="button"
+                      onClick={openForgotPassword}
+                      className="text-xs font-semibold text-primary hover:underline cursor-pointer"
+                    >
+                      Forgot Password?
+                    </button>
+                  )}
+                </div>
                 <input
                   type="password"
                   name="password"
@@ -343,7 +612,9 @@ function LoginPage({ onLogin }) {
                     : 'Login'}
               </button>
             </form>
+            )}
 
+            {!forgotStage && (
             <div className="mt-6 text-center text-sm text-muted-text">
               {isSignup
                 ? 'Already have an account?'
@@ -360,6 +631,7 @@ function LoginPage({ onLogin }) {
                 {isSignup ? 'Login' : 'Sign up'}
               </button>
             </div>
+            )}
 
             <div className="mt-6 border-t border-[#eadfd2] pt-5">
               <a

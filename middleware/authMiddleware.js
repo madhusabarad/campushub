@@ -16,10 +16,14 @@ const protect = async (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    const currentUser = await User.findById(decoded.id).select('role').lean();
+    const currentUser = await User.findById(decoded.id).select('role tokenVersion').lean();
 
     if (!currentUser) {
       return res.status(401).json({ success: false, message: 'Not authorized. User no longer exists.' });
+    }
+
+    if ((decoded.tokenVersion ?? 0) !== (currentUser.tokenVersion ?? 0)) {
+      return res.status(401).json({ success: false, message: 'Not authorized. Session has been invalidated.' });
     }
 
     req.user = { ...decoded, role: currentUser.role };
