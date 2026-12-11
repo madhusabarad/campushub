@@ -16,7 +16,6 @@ import {
   Cell,
 } from 'recharts'
 import { useTheme } from './context/ThemeContext'
-import ThemeToggle from './components/ThemeToggle'
 
 const getHeaders = () => {
   const token = localStorage.getItem('campushub_token')
@@ -91,7 +90,7 @@ function EmptyBox({ message }) {
   )
 }
 
-export default function AdminDashboard({ onLogout }) {
+export default function AdminDashboard() {
   const { resolvedTheme } = useTheme()
   const isDark = resolvedTheme === 'dark'
 
@@ -178,26 +177,6 @@ export default function AdminDashboard({ onLogout }) {
 
   return (
     <main className="min-h-screen bg-background text-text">
-      {/* Header */}
-      <header className="border-b border-border bg-surface">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
-          <div>
-            <h1 className="text-2xl font-bold text-primary">CampusHub</h1>
-            <p className="text-sm text-muted-text">Admin Dashboard</p>
-          </div>
-          <div className="flex items-center gap-3">
-            <ThemeToggle />
-            <button
-              type="button"
-              onClick={onLogout}
-              className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover"
-            >
-              Logout
-            </button>
-          </div>
-        </div>
-      </header>
-
       <div className="mx-auto max-w-7xl px-6 py-10">
         <section className="mb-10">
           <p className="mb-2 text-sm font-semibold uppercase tracking-[0.2em] text-secondary">

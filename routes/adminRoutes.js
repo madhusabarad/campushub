@@ -7,6 +7,7 @@ const adminMiddleware = require('../middleware/adminMiddleware');
 
 const {
     getAllUsers,
+    updateUserRole,
     getAllShops,
     assignShopkeeper,
     getAllOrders,
@@ -21,6 +22,7 @@ router.get('/stats', getAdminStats);
 
 // User management
 router.get('/users', getAllUsers);
+router.patch('/users/:userId/role', updateUserRole);
 
 // Shop management
 router.get('/shops', getAllShops);

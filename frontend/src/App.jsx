@@ -21,6 +21,7 @@ import AdminUsers from './AdminUsers'
 import AdminShops from './AdminShops'
 import AdminOrders from './AdminOrders'
 import AppLayout from './components/AppLayout'
+import AdminLayout from './components/AdminLayout'
 import ThemeToggle from './components/ThemeToggle'
 import { OrderNotificationProvider } from './context/OrderNotificationContext'
 import { apiUrl } from './services/apiConfig'
@@ -649,7 +650,9 @@ function App() {
           path="/admin"
           element={
             <ProtectedRoute user={user} allowedRoles={['admin']}>
-              <AdminDashboard onLogout={handleLogout} />
+              <AdminLayout onLogout={handleLogout}>
+                <AdminDashboard />
+              </AdminLayout>
             </ProtectedRoute>
           }
         />
@@ -663,7 +666,9 @@ function App() {
           path="/admin/users"
           element={
             <ProtectedRoute user={user} allowedRoles={['admin']}>
-              <AdminUsers />
+              <AdminLayout onLogout={handleLogout}>
+                <AdminUsers />
+              </AdminLayout>
             </ProtectedRoute>
           }
         />
@@ -672,7 +677,9 @@ function App() {
           path="/admin/shops"
           element={
             <ProtectedRoute user={user} allowedRoles={['admin']}>
-              <AdminShops />
+              <AdminLayout onLogout={handleLogout}>
+                <AdminShops />
+              </AdminLayout>
             </ProtectedRoute>
           }
         />
@@ -681,7 +688,9 @@ function App() {
           path="/admin/orders"
           element={
             <ProtectedRoute user={user} allowedRoles={['admin']}>
-              <AdminOrders />
+              <AdminLayout onLogout={handleLogout}>
+                <AdminOrders />
+              </AdminLayout>
             </ProtectedRoute>
           }
         />

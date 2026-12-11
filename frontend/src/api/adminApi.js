@@ -6,9 +6,15 @@ export const getAdminStats = async () => {
   return response.data;
 };
 
-// Get all users
-export const getAllUsers = async () => {
-  const response = await api.get('/admin/users');
+// Get all users (supports optional { search, role, page, limit })
+export const getAllUsers = async (params = {}) => {
+  const response = await api.get('/admin/users', { params });
+  return response.data;
+};
+
+// Update a non-admin user's role
+export const updateUserRole = async (userId, role) => {
+  const response = await api.patch(`/admin/users/${userId}/role`, { role });
   return response.data;
 };
 
@@ -25,10 +31,10 @@ export const getAllOrders = async () => {
 };
 
 // Assign a shopkeeper to a shop
-export const assignShopkeeper = async (shopId, shopkeeperId) => {
+export const assignShopkeeper = async (shopId, shopkeeperId, confirmReplace = false) => {
   const response = await api.patch(
     `/admin/shops/${shopId}/assign-shopkeeper`,
-    { shopkeeperId }
+    { shopkeeperId, confirmReplace }
   );
   return response.data;
 };
