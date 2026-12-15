@@ -1,31 +1,41 @@
-export const AKSHAY_FOOD_COURT_SHOP_NAME = 'Akshay Food Court'
+import {
+  AKSHAY_FOOD_COURT_SHOP_NAME,
+  AKSHAY_MENU_IMAGE_BASE_PATH,
+  getAkshayMenuImage,
+  isAkshayFoodCourtShop,
+} from '../utils/menuImage.js'
+
+export {
+  AKSHAY_FOOD_COURT_SHOP_NAME,
+  AKSHAY_MENU_IMAGE_BASE_PATH,
+  getAkshayMenuImage,
+  isAkshayFoodCourtShop,
+}
+
+const RESERVED_KEYS = new Set([
+  '__esModule',
+  'default',
+  'then',
+  'toJSON',
+  'valueOf',
+  'toString',
+])
 
 /**
- * Maps exact Akshay Food Court item names (from seedMenu.js) to their
- * generated static image paths under /images/menu/akshay/<slug>.jpg.
- * Entries are added as each category batch is generated and verified.
+ * Dynamic lookup map for Akshay Food Court menu items.
+ * Automatically resolves any item name to /images/menu/akshay/<slug>.jpg
+ * using the shared slug rule without listing items one by one.
  */
-const akshayImageMap = {
-  'Classic Fries': '/images/menu/akshay/classic-fries.jpg',
-  'Masala Fries': '/images/menu/akshay/masala-fries.jpg',
-  'Peri Peri': '/images/menu/akshay/peri-peri.jpg',
-  'Veg Momos': '/images/menu/akshay/veg-momos.jpg',
-  'Cheese Corn Momos': '/images/menu/akshay/cheese-corn-momos.jpg',
-  'Garlic Noodles': '/images/menu/akshay/garlic-noodles.jpg',
-}
-
-export function isAkshayFoodCourtShop(shopName = '') {
-  return (
-    typeof shopName === 'string' &&
-    shopName.trim().toLowerCase() === AKSHAY_FOOD_COURT_SHOP_NAME.toLowerCase()
-  )
-}
-
-export function getAkshayMenuImage(name = '') {
-  if (typeof name !== 'string') return ''
-  const trimmed = name.trim()
-  if (!trimmed) return ''
-  return akshayImageMap[trimmed] || ''
-}
+const akshayImageMap = new Proxy(
+  {},
+  {
+    get(_target, prop) {
+      if (typeof prop !== 'string' || RESERVED_KEYS.has(prop)) {
+        return undefined
+      }
+      return getAkshayMenuImage(prop)
+    },
+  },
+)
 
 export default akshayImageMap

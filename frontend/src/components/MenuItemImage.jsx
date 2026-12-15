@@ -3,15 +3,10 @@ import {
   DEFAULT_MENU_IMAGE,
   getMenuImageCandidates,
   getMenuItemSlug,
-} from '../utils/menuImage'
-import {
-  getAkshayMenuImage,
-  isAkshayFoodCourtShop,
-} from '../data/akshayImageMap'
+} from '../utils/menuImage.js'
+import { isAkshayFoodCourtShop } from '../data/akshayImageMap.js'
 
 export { DEFAULT_MENU_IMAGE, getMenuImageCandidates, getMenuItemSlug }
-
-const GENERIC_ALT_LABELS = new Set(['menu item', 'menu item preview'])
 
 export default function MenuItemImage({
   src,
@@ -24,25 +19,12 @@ export default function MenuItemImage({
   onLoadSuccess,
 }) {
   const isAkshay = isAkshayFoodCourtShop(shopName)
-  const resolvedName =
-    (typeof name === 'string' && name.trim()) ||
-    (typeof alt === 'string' &&
-    alt.trim() &&
-    !GENERIC_ALT_LABELS.has(alt.trim().toLowerCase())
-      ? alt.trim()
-      : '')
-
-  const { cleanSrc, candidates: defaultCandidates } = getMenuImageCandidates({
+  const { cleanSrc, candidates } = getMenuImageCandidates({
     src,
     name,
     alt,
+    shopName,
   })
-  const akshaySrc = isAkshay ? getAkshayMenuImage(resolvedName) : ''
-  const candidates = isAkshay
-    ? akshaySrc
-      ? [akshaySrc]
-      : []
-    : defaultCandidates
   const sourceKey = `${isAkshay ? 'akshay:' : ''}${candidates.join('|')}`
 
   const [failureState, setFailureState] = useState({ key: '', failed: [] })
