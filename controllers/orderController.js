@@ -1,6 +1,8 @@
 const fs = require('fs');
+const path = require('path');
 const Notification = require('../models/Notification');
 const mongoose = require('mongoose');
+const { paymentUploadDir } = require('../config/storage');
 
 const Shop = require('../models/Shop');
 const Cart = require('../models/Cart');
@@ -252,7 +254,48 @@ exports.createOrder = async (req, res) => {
       });
     }
 
-    const order = await Order.create({
+    const checkoutPending = req.body?.checkoutPending === true;
+
+    let order;
+    if (checkoutPending) {
+      // Remove stale pending_checkout orders from other shops for this student
+      await Order.deleteMany({
+        userId: req.user.id,
+        status: 'pending_checkout',
+        shopId: { $ne: shop._id },
+      });
+
+      // Reuse existing pending_checkout order for the same shop to avoid duplicates
+      order = await Order.findOne({
+        userId: req.user.id,
+        shopId: shop._id,
+        status: 'pending_checkout',
+      });
+
+      if (order) {
+        order.items = orderItems;
+        order.totalAmount = totalAmount;
+        order.paymentMethod = 'counter';
+        order.paymentStatus = 'unpaid';
+        await order.save();
+      } else {
+        order = await Order.create({
+          userId: req.user.id,
+          shopId: shop._id,
+          items: orderItems,
+          totalAmount,
+          status: 'pending_checkout',
+        });
+      }
+
+      return res.status(201).json({
+        success: true,
+        message: 'Checkout initialized. Please confirm your payment method.',
+        data: order,
+      });
+    }
+
+    order = await Order.create({
       userId: req.user.id,
       shopId: shop._id,
       items: orderItems,
@@ -274,6 +317,89 @@ exports.createOrder = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Server error while placing your order.',
+    });
+  }
+};
+
+// POST /api/orders/:id/confirm-counter
+// Confirm a pending_checkout order for Pay at Counter and clear the student's cart.
+exports.confirmCounterOrder = async (req, res) => {
+  try {
+    if (req.user.role !== 'student') {
+      return res.status(403).json({
+        success: false,
+        message: 'Only students can confirm orders.',
+      });
+    }
+
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid order ID.',
+      });
+    }
+
+    const order = await Order.findById(req.params.id);
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: 'Order not found.',
+      });
+    }
+
+    if (order.userId.toString() !== req.user.id) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied.',
+      });
+    }
+
+    // Idempotent handling for repeated confirmation clicks
+    if (order.status === 'placed' && order.paymentMethod === 'counter') {
+      return res.status(200).json({
+        success: true,
+        message: 'Order already confirmed.',
+        data: order,
+      });
+    }
+
+    if (order.status !== 'pending_checkout') {
+      return res.status(400).json({
+        success: false,
+        message: `Order cannot be confirmed from status "${order.status}".`,
+      });
+    }
+
+    order.status = 'placed';
+    order.paymentMethod = 'counter';
+    order.paymentStatus = 'unpaid';
+    order.statusHistory = [
+      ...(order.statusHistory || []),
+      {
+        status: 'placed',
+        changedAt: new Date(),
+        note: 'Order confirmed (Pay at Counter)',
+      },
+    ];
+    await order.save();
+
+    await Cart.updateOne(
+      { userId: req.user.id },
+      { $set: { items: [], totalAmount: 0 } }
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: 'Order confirmed successfully.',
+      data: order,
+    });
+  } catch (err) {
+    console.error('confirmCounterOrder error:', err);
+
+    return res.status(500).json({
+      success: false,
+      message: 'Server error while confirming order.',
     });
   }
 };
@@ -312,6 +438,8 @@ exports.getUserOrders = async (req, res) => {
       }
 
       filter.status = req.query.status;
+    } else {
+      filter.status = { $ne: 'pending_checkout' };
     }
 
     const dateResult = getDateFilter(req.query);
@@ -473,6 +601,35 @@ exports.updateOrderStatus = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: `This order cannot move from "${order.status}" to "${status}".`,
+      });
+    }
+
+    if (
+      order.status === 'placed' &&
+      status === 'preparing' &&
+      order.paymentMethod === 'upi' &&
+      order.paymentStatus !== 'paid'
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'UPI payment must be verified before preparing this order.',
+      });
+    }
+
+    const isCounterPayment =
+      !order.paymentMethod ||
+      order.paymentMethod === 'counter' ||
+      order.paymentMethod === 'pay_at_counter';
+
+    if (
+      order.status === 'ready' &&
+      status === 'completed' &&
+      isCounterPayment &&
+      order.paymentStatus !== 'paid'
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Counter payment must be confirmed before completing this order.',
       });
     }
 // Update order status and history
@@ -648,6 +805,8 @@ exports.getIncomingOrders = async (req, res) => {
       }
 
       filter.status = req.query.status;
+    } else {
+      filter.status = { $ne: 'pending_checkout' };
     }
 
     const dateResult = getDateFilter(req.query);
@@ -776,6 +935,18 @@ exports.verifyPickup = async (req, res) => {
       });
     }
 
+    const isCounterPayment =
+      !order.paymentMethod ||
+      order.paymentMethod === 'counter' ||
+      order.paymentMethod === 'pay_at_counter';
+
+    if (isCounterPayment && order.paymentStatus !== 'paid') {
+      return res.status(400).json({
+        success: false,
+        message: 'Counter payment must be confirmed before completing this order.',
+      });
+    }
+
     order.status = 'completed';
     order.statusHistory.push({
       status: 'completed',
@@ -854,6 +1025,14 @@ exports.submitPaymentProof = async (req, res) => {
       });
     }
 
+    if (order.status === 'cancelled' || order.status === 'completed') {
+      await cleanupFile();
+      return res.status(400).json({
+        success: false,
+        message: `Cannot submit payment proof for an order with status "${order.status}".`,
+      });
+    }
+
     if (!req.file) {
       return res.status(400).json({
         success: false,
@@ -881,6 +1060,20 @@ exports.submitPaymentProof = async (req, res) => {
       });
     }
 
+    const wasPendingCheckout = order.status === 'pending_checkout';
+
+    if (wasPendingCheckout) {
+      order.status = 'placed';
+      order.statusHistory = [
+        ...(order.statusHistory || []),
+        {
+          status: 'placed',
+          changedAt: new Date(),
+          note: 'Order placed with UPI payment proof (pending verification)',
+        },
+      ];
+    }
+
     order.paymentMethod = 'upi';
     order.paymentStatus = 'pending_verification';
     order.paymentUtr = utr;
@@ -900,6 +1093,13 @@ exports.submitPaymentProof = async (req, res) => {
       throw saveErr;
     }
 
+    if (wasPendingCheckout) {
+      await Cart.updateOne(
+        { userId: req.user.id },
+        { $set: { items: [], totalAmount: 0 } }
+      );
+    }
+
     return res.status(200).json({
       success: true,
       message: 'Payment proof submitted successfully.',
@@ -912,6 +1112,100 @@ exports.submitPaymentProof = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Server error while submitting payment proof.',
+    });
+  }
+};
+
+// GET /api/orders/:id/payment-proof
+// Retrieve a payment proof screenshot (student owner, assigned shopkeeper, or admin only).
+exports.getPaymentProof = async (req, res) => {
+  try {
+    if (!mongoose.isValidObjectId(req.params.id)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid order ID.',
+      });
+    }
+
+    const order = await Order.findById(req.params.id);
+
+    if (!order) {
+      return res.status(404).json({
+        success: false,
+        message: 'Order not found.',
+      });
+    }
+
+    const isStudentOwner =
+      req.user.role === 'student' &&
+      order.userId &&
+      order.userId.toString() === req.user.id;
+    const isAdmin = req.user.role === 'admin';
+
+    let isAssignedShopkeeper = false;
+    if (req.user.role === 'shopkeeper') {
+      const shop = await Shop.findById(order.shopId);
+      isAssignedShopkeeper = Boolean(
+        shop && shop.shopkeeperId && shop.shopkeeperId.toString() === req.user.id
+      );
+    }
+
+    if (!isStudentOwner && !isAssignedShopkeeper && !isAdmin) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied.',
+      });
+    }
+
+    if (!order.paymentProof) {
+      return res.status(404).json({
+        success: false,
+        message: 'Payment proof not found.',
+      });
+    }
+
+    // Prevent directory traversal by resolving basename inside paymentUploadDir
+    const filename = path.basename(order.paymentProof);
+    const resolvedDir = path.resolve(paymentUploadDir);
+    const filePath = path.resolve(resolvedDir, filename);
+
+    if (!filePath.startsWith(`${resolvedDir}${path.sep}`)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid payment proof path.',
+      });
+    }
+
+    await fs.promises.access(filePath);
+
+    const ext = path.extname(filename).toLowerCase();
+    const contentType = ext === '.png' ? 'image/png' : 'image/jpeg';
+    res.setHeader('Content-Type', contentType);
+    res.setHeader(
+      'Content-Disposition',
+      `inline; filename="payment-proof-${order._id}${ext || '.jpg'}"`
+    );
+
+    return res.sendFile(filePath, (err) => {
+      if (err && !res.headersSent) {
+        return res.status(err.statusCode || 500).json({
+          success: false,
+          message: 'Unable to retrieve payment proof.',
+        });
+      }
+    });
+  } catch (err) {
+    if (err.code === 'ENOENT') {
+      return res.status(404).json({
+        success: false,
+        message: 'Payment proof file is no longer available.',
+      });
+    }
+
+    console.error('getPaymentProof error:', err);
+    return res.status(500).json({
+      success: false,
+      message: 'Server error while retrieving payment proof.',
     });
   }
 };
@@ -964,10 +1258,29 @@ exports.updateOrderPayment = async (req, res) => {
       });
     }
 
+    if (order.status === 'cancelled' || order.status === 'pending_checkout') {
+      return res.status(400).json({
+        success: false,
+        message: `Cannot update payment for an order with status "${order.status}".`,
+      });
+    }
+
     if (action === 'confirm') {
+      if (order.paymentStatus === 'paid') {
+        return res.status(409).json({
+          success: false,
+          message: 'Payment has already been confirmed for this order.',
+        });
+      }
       order.paymentStatus = 'paid';
       order.paymentRejectReason = undefined;
     } else if (action === 'reject') {
+      if (order.paymentStatus === 'paid') {
+        return res.status(400).json({
+          success: false,
+          message: 'Cannot reject a payment that has already been confirmed.',
+        });
+      }
       order.paymentStatus = 'rejected';
       order.paymentRejectReason = typeof reason === 'string' ? reason.trim() : (reason || '');
       order.paymentUtr = undefined;

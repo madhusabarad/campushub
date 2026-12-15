@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { apiUrl } from './services/apiConfig'
 
 const getHeaders = () => {
   const token = localStorage.getItem('campushub_token')
@@ -9,7 +10,7 @@ const getHeaders = () => {
 }
 
 async function apiGet(url) {
-  const res = await fetch(url, { headers: getHeaders() })
+  const res = await fetch(apiUrl(url), { headers: getHeaders() })
   const data = await res.json().catch(() => ({}))
   if (!res.ok || data.success === false) {
     throw new Error(data.message || 'Request failed')
@@ -18,7 +19,7 @@ async function apiGet(url) {
 }
 
 async function apiPost(url, body) {
-  const res = await fetch(url, {
+  const res = await fetch(apiUrl(url), {
     method: 'POST',
     headers: getHeaders(),
     body: JSON.stringify(body),

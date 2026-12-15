@@ -7,6 +7,7 @@ import OrderStatusTimeline from './components/OrderStatusTimeline'
 import QRPickupCard from './components/QRPickupCard'
 import UPIPaymentModal from './components/UPIPaymentModal'
 import { useOrderNotifications } from './context/OrderNotificationContext'
+import { apiUrl } from './services/apiConfig'
 
 function Dashboard({
   onOpenMenu = () => {},
@@ -61,13 +62,13 @@ function Dashboard({
         }
 
         const [ordersRes, shopsRes] = await Promise.all([
-          fetch('/api/orders?limit=10', {
+          fetch(apiUrl('/api/orders?limit=10'), {
             headers: {
               'Content-Type': 'application/json',
               Authorization: `Bearer ${token}`,
             },
           }),
-          fetch('/api/shops?limit=100').catch(() => null),
+          fetch(apiUrl('/api/shops?limit=100')).catch(() => null),
         ])
 
         if (!ignore) {

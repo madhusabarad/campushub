@@ -34,7 +34,7 @@ const statusHistorySchema = new mongoose.Schema(
   {
     status: {
       type: String,
-      enum: ['placed', 'preparing', 'ready', 'completed', 'cancelled'],
+      enum: ['pending_checkout', 'placed', 'preparing', 'ready', 'completed', 'cancelled'],
       required: true,
     },
     changedAt: {
@@ -145,7 +145,7 @@ const orderSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ['placed', 'preparing', 'ready', 'completed', 'cancelled'],
+      enum: ['pending_checkout', 'placed', 'preparing', 'ready', 'completed', 'cancelled'],
       default: 'placed',
     },
     statusHistory: {

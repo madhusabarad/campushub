@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { apiUrl } from './services/apiConfig'
 
 const DEFAULT_RATES = {
     printRates: {
@@ -58,7 +59,7 @@ function Xerox({ onBack, userRole = 'student' }) {
 
         async function fetchPricing() {
             try {
-                const res = await fetch('/api/xerox/pricing')
+                const res = await fetch(apiUrl('/api/xerox/pricing'))
                 const data = await res.json()
                 if (!cancelled && data.success) {
                     setRates((prev) => ({
@@ -88,7 +89,7 @@ function Xerox({ onBack, userRole = 'student' }) {
 
         async function fetchRequests() {
             try {
-                const res = await fetch('/api/xerox/my-requests', {
+                const res = await fetch(apiUrl('/api/xerox/my-requests'), {
                     headers: {
                         Authorization: `Bearer ${token}`,
                     },
@@ -235,7 +236,7 @@ function Xerox({ onBack, userRole = 'student' }) {
         setSubmitting(true)
 
         try {
-            const res = await fetch('/api/xerox', {
+            const res = await fetch(apiUrl('/api/xerox'), {
                 method: 'POST',
                 headers: {
                     Authorization: `Bearer ${token}`,

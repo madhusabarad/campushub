@@ -3,7 +3,7 @@ import { createContext, useContext, useEffect, useState, useMemo } from 'react'
 const THEME_STORAGE_KEY = 'campushub_theme'
 
 const ThemeContext = createContext({
-  theme: 'system',
+  theme: 'light',
   resolvedTheme: 'light',
   setTheme: () => {},
 })
@@ -26,7 +26,7 @@ function getStoredTheme() {
   } catch {
     // localStorage may be disabled or restricted in private browsing
   }
-  return 'system'
+  return 'light'
 }
 
 export function ThemeProvider({ children }) {

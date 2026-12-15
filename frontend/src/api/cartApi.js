@@ -1,4 +1,4 @@
-const API_BASE_URL = 'http://localhost:5001'
+import { apiUrl } from '../services/apiConfig'
 
 const getToken = () => {
     return localStorage.getItem('campushub_token')
@@ -14,7 +14,7 @@ const getAuthHeaders = () => {
 }
 
 export const getCart = async () => {
-    const response = await fetch(`${API_BASE_URL}/api/cart`, {
+    const response = await fetch(apiUrl('/api/cart'), {
         method: 'GET',
         headers: getAuthHeaders(),
     })
@@ -29,7 +29,7 @@ export const getCart = async () => {
 }
 
 export const addToCart = async (menuItemId, quantity = 1) => {
-    const response = await fetch(`${API_BASE_URL}/api/cart/add`, {
+    const response = await fetch(apiUrl('/api/cart/add'), {
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
@@ -49,7 +49,7 @@ export const addToCart = async (menuItemId, quantity = 1) => {
 
 export const removeCartItem = async (itemId) => {
     const response = await fetch(
-        `${API_BASE_URL}/api/cart/item/${itemId}`,
+        apiUrl(`/api/cart/item/${itemId}`),
         {
             method: 'DELETE',
             headers: getAuthHeaders(),
@@ -66,7 +66,7 @@ export const removeCartItem = async (itemId) => {
 }
 
 export const clearCart = async () => {
-    const response = await fetch(`${API_BASE_URL}/api/cart`, {
+    const response = await fetch(apiUrl('/api/cart'), {
         method: 'DELETE',
         headers: getAuthHeaders(),
     })

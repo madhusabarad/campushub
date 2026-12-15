@@ -51,11 +51,23 @@ function AdminShops() {
       return;
     }
 
+    const targetShop = shops.find((s) => s._id === shopId);
+    const existingKeeper = targetShop?.shopkeeperId;
+    let confirmReplace = false;
+
+    if (existingKeeper && existingKeeper._id !== shopkeeperId) {
+      const ok = window.confirm(
+        `${targetShop.name} is already assigned to ${existingKeeper.name} (${existingKeeper.email}). Replace this shopkeeper?`
+      );
+      if (!ok) return;
+      confirmReplace = true;
+    }
+
     try {
       setError('');
       setMessage('');
 
-      const result = await assignShopkeeper(shopId, shopkeeperId);
+      const result = await assignShopkeeper(shopId, shopkeeperId, confirmReplace);
 
       setMessage(result.message || 'Shopkeeper assigned successfully.');
       await loadData();

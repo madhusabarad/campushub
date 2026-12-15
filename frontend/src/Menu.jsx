@@ -3,8 +3,13 @@ import Card from './components/Card'
 import Button from './components/Button'
 import Badge from './components/Badge'
 import Input from './components/Input'
+<<<<<<< HEAD
+import { useNavigate } from 'react-router-dom'
+=======
 import MenuItemImage from './components/MenuItemImage'
+>>>>>>> origin/main
 import ShopReviews from './ShopReviews'
+import { apiUrl } from './services/apiConfig'
 
 const OUTLETS = [
   {
@@ -92,7 +97,7 @@ const getHeaders = () => {
 }
 
 async function apiRequest(url, options = {}) {
-  const response = await fetch(url, {
+  const response = await fetch(apiUrl(url), {
     ...options,
     headers: {
       ...getHeaders(),
@@ -114,6 +119,7 @@ async function apiRequest(url, options = {}) {
 }
 
 function Menu({ shopId = '1', onBack, userRole = 'student' }) {
+  const navigate = useNavigate()
   const [activeShopId, setActiveShopId] = useState(() => {
     if (shopId && SHOP_CONFIG[shopId]) {
       return SHOP_CONFIG[shopId].id
@@ -222,6 +228,12 @@ function Menu({ shopId = '1', onBack, userRole = 'student' }) {
           )
         }
 
+        if (cancelled) return
+        if (matchedShop.category === 'xerox') {
+          navigate('/xerox', { replace: true })
+          return
+        }
+
         // Keep activeShopId aligned with the matched shop's category
         const outletForShop = OUTLETS.find((o) => o.category === matchedShop.category)
         if (outletForShop && outletForShop.id !== activeShopId) {
@@ -272,7 +284,7 @@ function Menu({ shopId = '1', onBack, userRole = 'student' }) {
     return () => {
       cancelled = true
     }
-  }, [activeShopId, currentShop, reloadTrigger, shopId])
+  }, [activeShopId, currentShop, reloadTrigger, shopId, navigate])
 
   useEffect(() => {
     let cancelled = false

@@ -9,6 +9,7 @@ const reviewRoutes = require('./routes/reviewRoutes');
 const paymentRoutes = require('./routes/paymentRoutes');
 
 const express = require('express');
+const cors = require('cors');
 const http = require('http');
 const { Server } = require('socket.io');
 
@@ -31,23 +32,46 @@ connectDB();
 const app = express();
 const server = http.createServer(app);
 
+const allowedOrigins = (process.env.CLIENT_URL || 'http://localhost:5173')
+  .split(',')
+  .map((origin) => origin.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.includes(origin.replace(/\/+$/, ''))) {
+      return callback(null, true);
+    }
+
+    const error = new Error('Not allowed by CORS');
+    error.status = 403;
+    return callback(error);
+  },
+  credentials: true,
+  methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
+  allowedHeaders: ['Content-Type', 'Authorization'],
+};
+
 // Socket.io setup
 const io = new Server(server, {
   cors: {
-    origin: process.env.CLIENT_URL || 'http://localhost:5173',
+    origin: allowedOrigins,
     methods: ['GET', 'POST', 'PATCH'],
+    credentials: true,
   },
 });
 
 // Make Socket.io available to controllers
 app.set('io', io);
 
+// Enable CORS for Express routes
+app.use(cors(corsOptions));
+
 // Body parsers
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
-// Serve static uploads
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+// Payment proof screenshots are served exclusively via authenticated GET /api/orders/:id/payment-proof
 
 // Routes
 app.use('/api', healthRoutes);
@@ -80,8 +104,9 @@ app.use((req, res, next) => {
 // Centralized error handler
 app.use(errorHandler);
 
-// Socket.io JWT authentication
-io.use((socket, next) => {
+// Socket.io JWT authentication (verifies live user & tokenVersion)
+const User = require('./models/User');
+io.use(async (socket, next) => {
   const token =
     socket.handshake.auth?.token ||
     socket.handshake.headers.authorization?.split(' ')[1];
@@ -92,7 +117,13 @@ io.use((socket, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    socket.user = decoded;
+    const currentUser = await User.findById(decoded.id).select('role tokenVersion').lean();
+
+    if (!currentUser || (decoded.tokenVersion ?? 0) !== (currentUser.tokenVersion ?? 0)) {
+      return next(new Error('Session invalidated'));
+    }
+
+    socket.user = { ...decoded, role: currentUser.role };
     next();
   } catch (error) {
     next(new Error('Invalid or expired token'));
