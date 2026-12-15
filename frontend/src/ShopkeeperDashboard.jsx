@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import ThemeToggle from './components/ThemeToggle'
+import ShopkeeperMenuManager from './components/ShopkeeperMenuManager'
 
 const getHeaders = () => {
     const token = localStorage.getItem('campushub_token')
@@ -95,6 +96,7 @@ function ShopkeeperDashboard({ onLogout }) {
     const [actionError, setActionError] = useState('')
     const [updatingOrderId, setUpdatingOrderId] = useState(null)
     const [selectedStatusFilter, setSelectedStatusFilter] = useState('all')
+    const [activeTab, setActiveTab] = useState('orders')
 
     useEffect(() => {
         let ignore = false
@@ -215,7 +217,7 @@ function ShopkeeperDashboard({ onLogout }) {
         <main className="min-h-screen bg-background text-text">
             {/* Header */}
             <header className="border-b border-border bg-surface">
-                <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-5">
+                <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5">
                     <div>
                         <h1 className="text-2xl font-bold text-primary">
                             CampusHub
@@ -225,23 +227,25 @@ function ShopkeeperDashboard({ onLogout }) {
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                         <ThemeToggle />
 
-                        <button
-                            type="button"
-                            onClick={handleRefresh}
-                            disabled={loading || refreshing}
-                            className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-4 py-2.5 text-sm font-semibold text-primary transition hover:bg-surface-hover disabled:opacity-50"
-                        >
-                            <span className={refreshing ? 'animate-spin' : ''}>🔄</span>
-                            {refreshing ? 'Refreshing...' : 'Refresh Orders'}
-                        </button>
+                        {activeTab === 'orders' && (
+                            <button
+                                type="button"
+                                onClick={handleRefresh}
+                                disabled={loading || refreshing}
+                                className="inline-flex items-center gap-2 rounded-xl border border-border bg-surface px-3.5 py-2 text-xs sm:text-sm font-semibold text-primary transition hover:bg-surface-hover disabled:opacity-50 cursor-pointer"
+                            >
+                                <span className={refreshing ? 'animate-spin' : ''}>🔄</span>
+                                {refreshing ? 'Refreshing...' : 'Refresh Orders'}
+                            </button>
+                        )}
 
                         <button
                             type="button"
                             onClick={onLogout}
-                            className="rounded-xl bg-primary px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-primary-hover"
+                            className="rounded-xl bg-primary px-4 py-2 text-xs sm:px-5 sm:py-2.5 sm:text-sm font-semibold text-white transition hover:bg-primary-hover cursor-pointer"
                         >
                             Logout
                         </button>
@@ -249,19 +253,19 @@ function ShopkeeperDashboard({ onLogout }) {
                 </div>
             </header>
 
-            <div className="mx-auto max-w-7xl px-6 py-10">
+            <div className="mx-auto max-w-7xl px-4 py-6 sm:px-6 sm:py-10">
                 {/* Shop Information & Greeting */}
-                <section className="mb-8">
+                <section className="mb-6">
                     <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                         <div>
                             <p className="mb-2 text-sm font-semibold uppercase tracking-[0.2em] text-secondary">
                                 Shopkeeper Dashboard
                             </p>
-                            <h2 className="text-4xl font-bold text-text">
+                            <h2 className="text-3xl font-bold text-text sm:text-4xl">
                                 {shopName || 'Assigned Shop'}
                             </h2>
-                            <p className="mt-2 text-muted-text">
-                                Manage incoming student orders, preparation stages, and pickup handoffs.
+                            <p className="mt-2 text-sm sm:text-base text-muted-text">
+                                Manage incoming student orders, preparation stages, pickup handoffs, and menu items.
                             </p>
                         </div>
 
@@ -285,6 +289,46 @@ function ShopkeeperDashboard({ onLogout }) {
                         )}
                     </div>
                 </section>
+
+                {/* Portal Mode Tabs */}
+                <div
+                    role="tablist"
+                    aria-label="Shopkeeper sections"
+                    className="mb-8 flex flex-wrap gap-2 border-b border-border pb-4"
+                >
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'orders'}
+                        onClick={() => setActiveTab('orders')}
+                        className={`cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                            activeTab === 'orders'
+                                ? 'bg-primary text-white shadow-sm'
+                                : 'border border-border bg-surface text-muted-text hover:bg-surface-hover hover:text-text'
+                        }`}
+                    >
+                        Incoming Orders ({orderCounts.total})
+                    </button>
+
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'menu'}
+                        onClick={() => setActiveTab('menu')}
+                        className={`cursor-pointer rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                            activeTab === 'menu'
+                                ? 'bg-primary text-white shadow-sm'
+                                : 'border border-border bg-surface text-muted-text hover:bg-surface-hover hover:text-text'
+                        }`}
+                    >
+                        Manage Menu
+                    </button>
+                </div>
+
+                {activeTab === 'menu' ? (
+                    <ShopkeeperMenuManager shopName={shopName} />
+                ) : (
+                <>
 
                 {/* Notifications & Error Alerts */}
                 {actionMessage && (
@@ -673,6 +717,8 @@ function ShopkeeperDashboard({ onLogout }) {
                             )
                         })}
                     </div>
+                )}
+                </>
                 )}
             </div>
         </main>

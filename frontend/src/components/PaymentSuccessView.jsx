@@ -4,6 +4,7 @@ import Badge from './Badge'
 import OrderStatusBadge from './OrderStatusBadge'
 import OrderStatusTimeline from './OrderStatusTimeline'
 import QRPickupCard from './QRPickupCard'
+import MenuItemImage from './MenuItemImage'
 import { formatCurrency } from '../utils/checkoutPayment'
 
 export default function PaymentSuccessView({
@@ -177,12 +178,20 @@ export default function PaymentSuccessView({
               {items.map((item) => (
                 <div
                   key={item.id || item.menuItemId || item.name}
-                  className="flex items-center justify-between py-2"
+                  className="flex items-center justify-between gap-3 py-2"
                 >
-                  <span className="font-medium text-text">
-                    {item.name} × {item.quantity}
-                  </span>
-                  <span className="font-bold text-text">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <MenuItemImage
+                      src={item.imageUrl}
+                      alt={item.name}
+                      loading="lazy"
+                      className="h-9 w-9 shrink-0 rounded-lg border border-border/60 object-cover"
+                    />
+                    <span className="truncate font-medium text-text">
+                      {item.name} × {item.quantity}
+                    </span>
+                  </div>
+                  <span className="shrink-0 font-bold text-text">
                     {formatCurrency(Number(item.price || 0) * Number(item.quantity || 1))}
                   </span>
                 </div>

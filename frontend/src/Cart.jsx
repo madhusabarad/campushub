@@ -3,6 +3,7 @@ import Card from './components/Card'
 import Button from './components/Button'
 import Badge from './components/Badge'
 import Input from './components/Input'
+import MenuItemImage from './components/MenuItemImage'
 import CheckoutSummary from './components/CheckoutSummary'
 import UPIPaymentForm from './components/UPIPaymentForm'
 import PaymentSuccessView from './components/PaymentSuccessView'
@@ -102,6 +103,7 @@ function Cart({ onBack = () => {} }) {
       menuItemId: item.menuItemId._id,
       name: item.menuItemId.name,
       category: item.menuItemId.category || 'Menu Item',
+      imageUrl: item.menuItemId.imageUrl || '',
       price: Number(item.price ?? item.menuItemId.price ?? 0),
       quantity: item.quantity,
       shopId: item.menuItemId.shopId,
@@ -610,20 +612,28 @@ function Cart({ onBack = () => {} }) {
                         >
                           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
                             {/* Item Details */}
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <h3 className="text-base font-bold text-text truncate">
-                                  {item.name}
-                                </h3>
-                                {item.category && (
-                                  <Badge variant="default" size="sm">
-                                    {item.category}
-                                  </Badge>
-                                )}
+                            <div className="flex min-w-0 flex-1 items-center gap-3.5">
+                              <MenuItemImage
+                                src={item.imageUrl}
+                                alt={item.name}
+                                loading="lazy"
+                                className="h-14 w-14 shrink-0 rounded-xl border border-border/60 object-cover"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <h3 className="text-base font-bold text-text truncate">
+                                    {item.name}
+                                  </h3>
+                                  {item.category && (
+                                    <Badge variant="default" size="sm">
+                                      {item.category}
+                                    </Badge>
+                                  )}
+                                </div>
+                                <p className="mt-1 text-xs text-muted-text">
+                                  {formatCurrency(item.price)} each
+                                </p>
                               </div>
-                              <p className="mt-1 text-xs text-muted-text">
-                                {formatCurrency(item.price)} each
-                              </p>
                             </div>
 
                             {/* Item Stepper & Price & Actions */}
@@ -723,6 +733,35 @@ function Cart({ onBack = () => {} }) {
                         >
                           Order Summary
                         </h2>
+
+                        <div className="mt-4 max-h-48 space-y-2.5 overflow-y-auto border-b border-border pb-4 pr-1">
+                          {cartItems.map((item) => (
+                            <div
+                              key={item.id}
+                              className="flex items-center justify-between gap-2.5 text-xs"
+                            >
+                              <div className="flex min-w-0 items-center gap-2.5">
+                                <MenuItemImage
+                                  src={item.imageUrl}
+                                  alt={item.name}
+                                  loading="lazy"
+                                  className="h-9 w-9 shrink-0 rounded-lg border border-border/60 object-cover"
+                                />
+                                <div className="min-w-0">
+                                  <p className="truncate font-semibold text-text">
+                                    {item.name}
+                                  </p>
+                                  <p className="text-[11px] text-muted-text">
+                                    Qty {item.quantity}
+                                  </p>
+                                </div>
+                              </div>
+                              <span className="shrink-0 font-semibold text-text">
+                                {formatCurrency(item.price * item.quantity)}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
 
                         <div className="mt-5 space-y-3.5 text-sm">
                           <div className="flex items-center justify-between">
