@@ -3,11 +3,8 @@ import Card from './components/Card'
 import Button from './components/Button'
 import Badge from './components/Badge'
 import Input from './components/Input'
-<<<<<<< HEAD
 import { useNavigate } from 'react-router-dom'
-=======
 import MenuItemImage from './components/MenuItemImage'
->>>>>>> origin/main
 import ShopReviews from './ShopReviews'
 import { apiUrl } from './services/apiConfig'
 

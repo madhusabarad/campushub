@@ -1,11 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import ThemeToggle from './components/ThemeToggle'
-<<<<<<< HEAD
 import PaymentProofModal from './components/PaymentProofModal'
 import { apiUrl } from './services/apiConfig'
-=======
 import ShopkeeperMenuManager from './components/ShopkeeperMenuManager'
->>>>>>> origin/main
 
 const getHeaders = () => {
     const token = localStorage.getItem('campushub_token')
