@@ -3,28 +3,27 @@
 - **Shop:** Akshay Food Court
 - **Source:** `seedMenu.js` (147 items)
 - **Target directory:** `frontend/public/images/menu/akshay/`
-- **Done:** 0 / 147
-- **Pending:** 147 / 147
+- **Done:** 6 / 147
+- **Pending:** 141 / 147
 
 ## Done
 
-_None yet — blocked on image generation quota (`RESOURCE_EXHAUSTED`, HTTP 429)._
+- [x] Classic Fries (`classic-fries.jpg`) — _Fries_
+- [x] Masala Fries (`masala-fries.jpg`) — _Fries_
+- [x] Peri Peri (`peri-peri.jpg`) — _Fries_
+- [x] Veg Momos (`veg-momos.jpg`) — _Momos_
+- [x] Cheese Corn Momos (`cheese-corn-momos.jpg`) — _Momos_
+- [x] Garlic Noodles (`garlic-noodles.jpg`) — _Noodles_
+
+_Blocked on remaining 141 items due to image generation quota (`RESOURCE_EXHAUSTED`, HTTP 429; quota reset reported as ~168h)._
 
 ## Pending
 
-### Batch 1: Fries (3)
-- [ ] Classic Fries (`classic-fries.jpg`) — _Fries_
-- [ ] Masala Fries (`masala-fries.jpg`) — _Fries_
-- [ ] Peri Peri (`peri-peri.jpg`) — _Fries_
-
-### Batch 2: Momos (3)
-- [ ] Veg Momos (`veg-momos.jpg`) — _Momos_
+### Batch 2: Momos (1 remaining)
 - [ ] Paneer Tikka Momos (`paneer-tikka-momos.jpg`) — _Momos_
-- [ ] Cheese Corn Momos (`cheese-corn-momos.jpg`) — _Momos_
 
-### Batch 3: Noodles (10)
+### Batch 3: Noodles (9 remaining)
 - [ ] Hakka Noodles (`hakka-noodles.jpg`) — _Noodles_
-- [ ] Garlic Noodles (`garlic-noodles.jpg`) — _Noodles_
 - [ ] Chilli Garlic Noodles (`chilli-garlic-noodles.jpg`) — _Noodles_
 - [ ] Gobi Noodles (`gobi-noodles.jpg`) — _Noodles_
 - [ ] Pepper Noodles (`pepper-noodles.jpg`) — _Noodles_
