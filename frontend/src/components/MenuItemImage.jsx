@@ -25,7 +25,7 @@ export default function MenuItemImage({
     alt,
     shopName,
   })
-  const sourceKey = `${isAkshay ? 'akshay:' : ''}${candidates.join('|')}`
+  const sourceKey = `${isAkshay ? 'akshay:' : shopName ? `${shopName}:` : ''}${candidates.join('|')}`
 
   const [failureState, setFailureState] = useState({ key: '', failed: [] })
   const failedUrls = failureState.key === sourceKey ? failureState.failed : []

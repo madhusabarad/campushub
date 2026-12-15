@@ -1,3 +1,5 @@
+import { getCanteenBakeryMenuImage } from '../data/canteenBakeryImageMap.js'
+
 export const DEFAULT_MENU_IMAGE = '/menu-placeholder.svg'
 export const AKSHAY_FOOD_COURT_SHOP_NAME = 'Akshay Food Court'
 export const AKSHAY_MENU_IMAGE_BASE_PATH = '/images/menu/akshay'
@@ -40,9 +42,10 @@ export function getAkshayMenuImage(name = '') {
  * Returns ordered image candidates before the SVG placeholder fallback:
  * - For Akshay Food Court: local static dish image (/images/menu/akshay/<slug>.jpg),
  *   falling back to DEFAULT_MENU_IMAGE when the file is missing.
- * - For other shops:
+ * - For Campus Canteen / Campus Bakery / other shops:
  *   1. Explicit item imageUrl (if non-empty)
- *   2. Local static dish image (/images/menu/<slug>.jpg)
+ *   2. Outlet-specific static dish image (Campus Canteen / Campus Bakery WebP)
+ *   3. Local static dish image (/images/menu/<slug>.jpg)
  */
 export function getMenuImageCandidates({
   src = '',
@@ -62,6 +65,9 @@ export function getMenuImageCandidates({
 
   const slug = getMenuItemSlug(resolvedName)
   const isAkshay = isAkshayFoodCourtShop(shopName)
+  const outletStaticSrc = isAkshay
+    ? ''
+    : getCanteenBakeryMenuImage(resolvedName, shopName)
   const localSlugSrc = slug
     ? isAkshay
       ? `${AKSHAY_MENU_IMAGE_BASE_PATH}/${slug}.jpg`
@@ -77,13 +83,17 @@ export function getMenuImageCandidates({
     if (cleanSrc) {
       candidates.push(cleanSrc)
     }
-    if (localSlugSrc && localSlugSrc !== cleanSrc) {
+    if (outletStaticSrc && !candidates.includes(outletStaticSrc)) {
+      candidates.push(outletStaticSrc)
+    }
+    if (localSlugSrc && !candidates.includes(localSlugSrc)) {
       candidates.push(localSlugSrc)
     }
   }
 
   return {
     cleanSrc,
+    outletStaticSrc,
     localSlugSrc,
     slug,
     candidates,
