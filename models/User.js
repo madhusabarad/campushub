@@ -28,6 +28,11 @@ const userSchema = new mongoose.Schema(
       default: 'student',
     },
     collegeId: { type: String, required: true, trim: true },
+    tokenVersion: { type: Number, default: 0 },
+    resetOtpHash: { type: String, select: false, default: null },
+    resetOtpExpiresAt: { type: Date, select: false, default: null },
+    resetOtpAttempts: { type: Number, select: false, default: 0 },
+    resetOtpLastSentAt: { type: Date, select: false, default: null },
   },
   { timestamps: true }
 );

@@ -1,11 +1,11 @@
 const jwt = require('jsonwebtoken');
+const User = require('../models/User');
 
 /**
- * Verify a JWT Bearer token and attach the decoded payload to req.user.
- * Exported both as the default export and as { protect }, so
- * `const protect = require(...)` and `const { protect } = require(...)` both work.
+ * Verify a JWT Bearer token, sync the user's current role from the database,
+ * and attach the payload to req.user.
  */
-const protect = (req, res, next) => {
+const protect = async (req, res, next) => {
   const authHeader = req.headers.authorization;
 
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
@@ -16,7 +16,17 @@ const protect = (req, res, next) => {
 
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = decoded; // { id, role, iat, exp, ... }
+    const currentUser = await User.findById(decoded.id).select('role tokenVersion').lean();
+
+    if (!currentUser) {
+      return res.status(401).json({ success: false, message: 'Not authorized. User no longer exists.' });
+    }
+
+    if ((decoded.tokenVersion ?? 0) !== (currentUser.tokenVersion ?? 0)) {
+      return res.status(401).json({ success: false, message: 'Not authorized. Session has been invalidated.' });
+    }
+
+    req.user = { ...decoded, role: currentUser.role };
     next();
   } catch (err) {
     return res.status(401).json({ success: false, message: 'Not authorized. Token is invalid or expired.' });
