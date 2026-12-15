@@ -3,8 +3,8 @@ import Card from './components/Card'
 import Button from './components/Button'
 import Badge from './components/Badge'
 import Input from './components/Input'
-import { useNavigate } from 'react-router-dom'
 import MenuItemImage from './components/MenuItemImage'
+import { useNavigate } from 'react-router-dom'
 import ShopReviews from './ShopReviews'
 import { apiUrl } from './services/apiConfig'
 
@@ -705,7 +705,7 @@ function Menu({ shopId = '1', onBack, userRole = 'student' }) {
             >
               {[1, 2, 3, 4, 5, 6].map((i) => (
                 <Card key={i} className="animate-pulse space-y-4">
-                  <div className="h-40 w-full rounded-xl bg-border/50" />
+                  <div className="aspect-[4/3] w-full rounded-xl bg-border/50" />
                   <div className="flex items-start justify-between gap-4">
                     <div className="space-y-2 flex-1">
                       <div className="h-5 bg-border/60 rounded-md w-3/4"></div>
@@ -832,7 +832,7 @@ function Menu({ shopId = '1', onBack, userRole = 'student' }) {
                                 shopName={shop?.name || currentShop?.name || ''}
                                 alt={item.name}
                                 loading="lazy"
-                                className="h-40 w-full rounded-xl object-cover transition-transform duration-300 group-hover:scale-105"
+                                className="aspect-[4/3] w-full rounded-xl object-cover transition-transform duration-300 group-hover:scale-105"
                               />
                             </div>
 
