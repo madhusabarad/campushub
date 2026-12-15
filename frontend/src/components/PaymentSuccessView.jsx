@@ -11,6 +11,7 @@ export default function PaymentSuccessView({
   order = {},
   paymentDetails = {},
   items = [],
+  shopName = '',
   onBack = () => {},
   onReset = () => {},
   className = '',
@@ -183,6 +184,8 @@ export default function PaymentSuccessView({
                   <div className="flex min-w-0 items-center gap-2.5">
                     <MenuItemImage
                       src={item.imageUrl}
+                      name={item.name}
+                      shopName={item.shop?.name || shopName}
                       alt={item.name}
                       loading="lazy"
                       className="h-9 w-9 shrink-0 rounded-lg border border-border/60 object-cover"

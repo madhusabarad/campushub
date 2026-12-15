@@ -7,6 +7,7 @@ export default function CheckoutSummary({
   items = [],
   pricing = {},
   orderNotes = '',
+  shopName = '',
   className = '',
 }) {
   const {
@@ -45,6 +46,8 @@ export default function CheckoutSummary({
                 <div className="flex min-w-0 flex-1 items-center gap-3 pr-2">
                   <MenuItemImage
                     src={item.imageUrl}
+                    name={item.name}
+                    shopName={item.shop?.name || shopName}
                     alt={item.name}
                     loading="lazy"
                     className="h-11 w-11 shrink-0 rounded-lg border border-border/60 object-cover"

@@ -366,6 +366,7 @@ export default function ShopkeeperMenuManager({ shopName = '' }) {
                   <div className="overflow-hidden rounded-xl border border-border bg-surface-muted shadow-xs">
                     <MenuItemImage
                       src={trimmedPreviewUrl}
+                      name={form.name}
                       alt={form.name.trim() || 'Menu item preview'}
                       loading="eager"
                       onLoadError={() => {
@@ -529,6 +530,8 @@ export default function ShopkeeperMenuManager({ shopName = '' }) {
                   <div className="flex items-start gap-3.5">
                     <MenuItemImage
                       src={item.imageUrl}
+                      name={item.name}
+                      shopName={shopName}
                       alt={item.name}
                       loading="lazy"
                       className="h-20 w-20 shrink-0 rounded-xl border border-border/60 object-cover"

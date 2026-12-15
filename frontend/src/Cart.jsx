@@ -427,6 +427,7 @@ function Cart({ onBack = () => {} }) {
             order={orderSuccess}
             paymentDetails={paymentDetails || {}}
             items={completedItems}
+            shopName={cartShop?.name || ''}
             onBack={onBack}
             onReset={handleOrderMore}
           />
@@ -615,6 +616,8 @@ function Cart({ onBack = () => {} }) {
                             <div className="flex min-w-0 flex-1 items-center gap-3.5">
                               <MenuItemImage
                                 src={item.imageUrl}
+                                name={item.name}
+                                shopName={item.shop?.name || cartShop?.name || ''}
                                 alt={item.name}
                                 loading="lazy"
                                 className="h-14 w-14 shrink-0 rounded-xl border border-border/60 object-cover"
@@ -743,6 +746,8 @@ function Cart({ onBack = () => {} }) {
                               <div className="flex min-w-0 items-center gap-2.5">
                                 <MenuItemImage
                                   src={item.imageUrl}
+                                  name={item.name}
+                                  shopName={item.shop?.name || cartShop?.name || ''}
                                   alt={item.name}
                                   loading="lazy"
                                   className="h-9 w-9 shrink-0 rounded-lg border border-border/60 object-cover"
@@ -842,6 +847,7 @@ function Cart({ onBack = () => {} }) {
                       items={cartItems}
                       pricing={pricing}
                       orderNotes={orderNotes}
+                      shopName={cartShop?.name || ''}
                     />
 
                     {/* Payment Step Info Notice */}

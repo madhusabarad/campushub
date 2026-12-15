@@ -181,6 +181,7 @@ function Menu({ shopId = '1', onBack, userRole = 'student' }) {
           imageUrl: item.menuItemId.imageUrl || '',
           price: item.price ?? item.menuItemId.price,
           quantity: item.quantity,
+          shopId: item.menuItemId.shopId,
         })),
     )
   }, [userRole])
@@ -818,6 +819,8 @@ function Menu({ shopId = '1', onBack, userRole = 'student' }) {
                             <div className="mb-3.5 overflow-hidden rounded-xl border border-border/60 bg-surface-muted">
                               <MenuItemImage
                                 src={item.imageUrl}
+                                name={item.name}
+                                shopName={shop?.name || currentShop?.name || ''}
                                 alt={item.name}
                                 loading="lazy"
                                 className="h-40 w-full rounded-xl object-cover transition-transform duration-300 group-hover:scale-105"
@@ -964,6 +967,12 @@ function Menu({ shopId = '1', onBack, userRole = 'student' }) {
                       <div className="flex min-w-0 flex-1 items-center gap-3">
                         <MenuItemImage
                           src={item.imageUrl}
+                          name={item.name}
+                          shopName={
+                            availableShops.find(
+                              (s) => String(s._id) === String(item.shopId),
+                            )?.name || ''
+                          }
                           alt={item.name}
                           loading="lazy"
                           className="h-12 w-12 shrink-0 rounded-xl border border-border/60 object-cover"

@@ -1,30 +1,80 @@
 import { useState } from 'react'
+import {
+  DEFAULT_MENU_IMAGE,
+  getMenuImageCandidates,
+  getMenuItemSlug,
+} from '../utils/menuImage'
+import {
+  getAkshayMenuImage,
+  isAkshayFoodCourtShop,
+} from '../data/akshayImageMap'
 
-export const DEFAULT_MENU_IMAGE = '/menu-placeholder.svg'
+export { DEFAULT_MENU_IMAGE, getMenuImageCandidates, getMenuItemSlug }
+
+const GENERIC_ALT_LABELS = new Set(['menu item', 'menu item preview'])
 
 export default function MenuItemImage({
   src,
+  name,
+  shopName = '',
   alt = 'Menu item',
   className = '',
   loading = 'lazy',
   onLoadError,
   onLoadSuccess,
 }) {
-  const cleanSrc = typeof src === 'string' ? src.trim() : ''
-  const [failedSrc, setFailedSrc] = useState(null)
+  const isAkshay = isAkshayFoodCourtShop(shopName)
+  const resolvedName =
+    (typeof name === 'string' && name.trim()) ||
+    (typeof alt === 'string' &&
+    alt.trim() &&
+    !GENERIC_ALT_LABELS.has(alt.trim().toLowerCase())
+      ? alt.trim()
+      : '')
 
-  const hasValidSrc = Boolean(cleanSrc) && failedSrc !== cleanSrc
-  const resolvedSrc = hasValidSrc ? cleanSrc : DEFAULT_MENU_IMAGE
+  const { cleanSrc, candidates: defaultCandidates } = getMenuImageCandidates({
+    src,
+    name,
+    alt,
+  })
+  const akshaySrc = isAkshay ? getAkshayMenuImage(resolvedName) : ''
+  const candidates = isAkshay
+    ? akshaySrc
+      ? [akshaySrc]
+      : []
+    : defaultCandidates
+  const sourceKey = `${isAkshay ? 'akshay:' : ''}${candidates.join('|')}`
+
+  const [failureState, setFailureState] = useState({ key: '', failed: [] })
+  const failedUrls = failureState.key === sourceKey ? failureState.failed : []
+
+  const resolvedSrc =
+    candidates.find((candidate) => !failedUrls.includes(candidate)) ||
+    DEFAULT_MENU_IMAGE
+
+  const isPlaceholder = resolvedSrc === DEFAULT_MENU_IMAGE
 
   const handleError = () => {
-    if (hasValidSrc) {
-      setFailedSrc(cleanSrc)
+    if (isPlaceholder) return
+
+    setFailureState((prev) => {
+      const currentFailed = prev.key === sourceKey ? prev.failed : []
+      if (currentFailed.includes(resolvedSrc)) {
+        return prev
+      }
+      return {
+        key: sourceKey,
+        failed: [...currentFailed, resolvedSrc],
+      }
+    })
+
+    if (cleanSrc && resolvedSrc === cleanSrc) {
       onLoadError?.()
     }
   }
 
   const handleLoad = () => {
-    if (hasValidSrc) {
+    if (!isPlaceholder) {
       onLoadSuccess?.()
     }
   }
@@ -32,7 +82,7 @@ export default function MenuItemImage({
   return (
     <img
       src={resolvedSrc}
-      alt={alt || 'Menu item'}
+      alt={alt || name || 'Menu item'}
       loading={loading}
       decoding="async"
       onError={handleError}
