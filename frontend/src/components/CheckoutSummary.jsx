@@ -1,11 +1,13 @@
 import Card from './Card'
 import Badge from './Badge'
+import MenuItemImage from './MenuItemImage'
 import { formatCurrency } from '../utils/checkoutPayment'
 
 export default function CheckoutSummary({
   items = [],
   pricing = {},
   orderNotes = '',
+  shopName = '',
   className = '',
 }) {
   const {
@@ -39,20 +41,30 @@ export default function CheckoutSummary({
             return (
               <div
                 key={item.id || item.menuItemId || item.name}
-                className="flex items-center justify-between py-3 text-sm"
+                className="flex items-center justify-between gap-3 py-3 text-sm"
               >
-                <div className="min-w-0 flex-1 pr-3">
-                  <div className="flex items-center gap-2">
-                    <span className="font-semibold text-text truncate">{item.name}</span>
-                    {item.category && (
-                      <Badge variant="default" size="sm" className="hidden sm:inline-flex text-[10px]">
-                        {item.category}
-                      </Badge>
-                    )}
+                <div className="flex min-w-0 flex-1 items-center gap-3 pr-2">
+                  <MenuItemImage
+                    src={item.imageUrl}
+                    name={item.name}
+                    shopName={item.shop?.name || shopName}
+                    alt={item.name}
+                    loading="lazy"
+                    className="h-11 w-11 shrink-0 rounded-lg border border-border/60 object-cover"
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-text truncate">{item.name}</span>
+                      {item.category && (
+                        <Badge variant="default" size="sm" className="hidden sm:inline-flex text-[10px]">
+                          {item.category}
+                        </Badge>
+                      )}
+                    </div>
+                    <p className="text-xs text-muted-text">
+                      {formatCurrency(item.price)} × {item.quantity}
+                    </p>
                   </div>
-                  <p className="text-xs text-muted-text">
-                    {formatCurrency(item.price)} × {item.quantity}
-                  </p>
                 </div>
                 <div className="text-right font-semibold text-text">
                   {formatCurrency(lineTotal)}

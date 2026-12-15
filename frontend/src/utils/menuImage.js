@@ -1,6 +1,8 @@
 import { getCanteenBakeryMenuImage } from '../data/canteenBakeryImageMap.js'
 
 export const DEFAULT_MENU_IMAGE = '/menu-placeholder.svg'
+export const AKSHAY_FOOD_COURT_SHOP_NAME = 'Akshay Food Court'
+export const AKSHAY_MENU_IMAGE_BASE_PATH = '/images/menu/akshay'
 
 const GENERIC_ALT_LABELS = new Set(['menu item', 'menu item preview'])
 
@@ -17,10 +19,33 @@ export function getMenuItemSlug(name = '') {
 }
 
 /**
+ * Returns true when the given shop name refers to Akshay Food Court.
+ */
+export function isAkshayFoodCourtShop(shopName = '') {
+  return (
+    typeof shopName === 'string' &&
+    shopName.trim().toLowerCase() === AKSHAY_FOOD_COURT_SHOP_NAME.toLowerCase()
+  )
+}
+
+/**
+ * Automatically maps any Akshay Food Court item name to
+ * /images/menu/akshay/<slug>.jpg using the shared slug rule.
+ */
+export function getAkshayMenuImage(name = '') {
+  if (typeof name !== 'string') return ''
+  const slug = getMenuItemSlug(name)
+  return slug ? `${AKSHAY_MENU_IMAGE_BASE_PATH}/${slug}.jpg` : ''
+}
+
+/**
  * Returns ordered image candidates before the SVG placeholder fallback:
- * 1. Explicit item imageUrl (if non-empty)
- * 2. Outlet-specific static dish image (Campus Canteen / Campus Bakery WebP)
- * 3. Generic local static dish image (/images/menu/<slug>.jpg)
+ * - For Akshay Food Court: local static dish image (/images/menu/akshay/<slug>.jpg),
+ *   falling back to DEFAULT_MENU_IMAGE when the file is missing.
+ * - For Campus Canteen / Campus Bakery / other shops:
+ *   1. Explicit item imageUrl (if non-empty)
+ *   2. Outlet-specific static dish image (Campus Canteen / Campus Bakery WebP)
+ *   3. Local static dish image (/images/menu/<slug>.jpg)
  */
 export function getMenuImageCandidates({
   src = '',
@@ -38,19 +63,32 @@ export function getMenuImageCandidates({
       ? fallbackAlt
       : '')
 
-  const outletStaticSrc = getCanteenBakeryMenuImage(resolvedName, shopName)
   const slug = getMenuItemSlug(resolvedName)
-  const localSlugSrc = slug ? `/images/menu/${slug}.jpg` : ''
+  const isAkshay = isAkshayFoodCourtShop(shopName)
+  const outletStaticSrc = isAkshay
+    ? ''
+    : getCanteenBakeryMenuImage(resolvedName, shopName)
+  const localSlugSrc = slug
+    ? isAkshay
+      ? `${AKSHAY_MENU_IMAGE_BASE_PATH}/${slug}.jpg`
+      : `/images/menu/${slug}.jpg`
+    : ''
 
   const candidates = []
-  if (cleanSrc) {
-    candidates.push(cleanSrc)
-  }
-  if (outletStaticSrc && !candidates.includes(outletStaticSrc)) {
-    candidates.push(outletStaticSrc)
-  }
-  if (localSlugSrc && !candidates.includes(localSlugSrc)) {
-    candidates.push(localSlugSrc)
+  if (isAkshay) {
+    if (localSlugSrc) {
+      candidates.push(localSlugSrc)
+    }
+  } else {
+    if (cleanSrc) {
+      candidates.push(cleanSrc)
+    }
+    if (outletStaticSrc && !candidates.includes(outletStaticSrc)) {
+      candidates.push(outletStaticSrc)
+    }
+    if (localSlugSrc && !candidates.includes(localSlugSrc)) {
+      candidates.push(localSlugSrc)
+    }
   }
 
   return {

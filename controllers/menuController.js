@@ -7,11 +7,47 @@ const getAssignedShop = async (userId) => {
     return Shop.findOne({ shopkeeperId: userId });
 };
 
+// GET /api/shops/manage/menu
+// List all menu items for the assigned shop
+exports.getMenuItems = async (req, res) => {
+    try {
+        const shop = await getAssignedShop(req.user.id);
+
+        if (!shop) {
+            return res.status(404).json({
+                success: false,
+                message: 'No shop is assigned to this shopkeeper.',
+            });
+        }
+
+        const menuItems = await MenuItem.find({ shopId: shop._id }).sort({
+            category: 1,
+            name: 1,
+            _id: 1,
+        });
+
+        return res.status(200).json({
+            success: true,
+            shop: shop.name,
+            shopId: shop._id,
+            count: menuItems.length,
+            data: menuItems,
+        });
+    } catch (err) {
+        console.error('getMenuItems error:', err);
+
+        return res.status(500).json({
+            success: false,
+            message: 'Server error.',
+        });
+    }
+};
+
 // POST /api/shops/manage/menu
 // Create a menu item for the assigned shop
 exports.createMenuItem = async (req, res) => {
     try {
-        const { name, price, category } = req.body;
+        const { name, price, category, imageUrl } = req.body;
 
         if (!name || typeof name !== 'string' || !name.trim()) {
             return res.status(400).json({
@@ -43,6 +79,16 @@ exports.createMenuItem = async (req, res) => {
             });
         }
 
+        if (
+            imageUrl !== undefined &&
+            typeof imageUrl !== 'string'
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: 'Image URL must be a string.',
+            });
+        }
+
         const shop = await getAssignedShop(req.user.id);
 
         if (!shop) {
@@ -57,6 +103,7 @@ exports.createMenuItem = async (req, res) => {
             name: name.trim(),
             price: Number(price),
             category: category?.trim() || '',
+            imageUrl: imageUrl?.trim() || '',
         });
 
         return res.status(201).json({
@@ -78,15 +125,15 @@ exports.createMenuItem = async (req, res) => {
 // Update an item belonging to the assigned shop
 exports.updateMenuItem = async (req, res) => {
     try {
-        const { name, price, category } = req.body;
-        const allowedFields = ['name', 'price', 'category'];
+        const { name, price, category, imageUrl } = req.body;
+        const allowedFields = ['name', 'price', 'category', 'imageUrl'];
 
         if (!allowedFields.some((field) =>
             Object.prototype.hasOwnProperty.call(req.body, field)
         )) {
             return res.status(400).json({
                 success: false,
-                message: 'Provide at least one field to update: name, price, or category.',
+                message: 'Provide at least one field to update: name, price, category, or imageUrl.',
             });
         }
 
@@ -125,6 +172,16 @@ exports.updateMenuItem = async (req, res) => {
             });
         }
 
+        if (
+            Object.prototype.hasOwnProperty.call(req.body, 'imageUrl') &&
+            typeof imageUrl !== 'string'
+        ) {
+            return res.status(400).json({
+                success: false,
+                message: 'Image URL must be a string.',
+            });
+        }
+
         const shop = await getAssignedShop(req.user.id);
 
         if (!shop) {
@@ -146,6 +203,10 @@ exports.updateMenuItem = async (req, res) => {
 
         if (Object.prototype.hasOwnProperty.call(req.body, 'category')) {
             updates.category = category.trim();
+        }
+
+        if (Object.prototype.hasOwnProperty.call(req.body, 'imageUrl')) {
+            updates.imageUrl = imageUrl.trim();
         }
 
         const menuItem = await MenuItem.findOneAndUpdate(

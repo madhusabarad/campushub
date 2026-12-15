@@ -4,6 +4,7 @@ import {
   getMenuImageCandidates,
   getMenuItemSlug,
 } from '../utils/menuImage.js'
+import { isAkshayFoodCourtShop } from '../data/akshayImageMap.js'
 
 export { DEFAULT_MENU_IMAGE, getMenuImageCandidates, getMenuItemSlug }
 
@@ -17,13 +18,14 @@ export default function MenuItemImage({
   onLoadError,
   onLoadSuccess,
 }) {
+  const isAkshay = isAkshayFoodCourtShop(shopName)
   const { cleanSrc, candidates } = getMenuImageCandidates({
     src,
     name,
     alt,
     shopName,
   })
-  const sourceKey = `${shopName}:${candidates.join('|')}`
+  const sourceKey = `${isAkshay ? 'akshay:' : shopName ? `${shopName}:` : ''}${candidates.join('|')}`
 
   const [failureState, setFailureState] = useState({ key: '', failed: [] })
   const failedUrls = failureState.key === sourceKey ? failureState.failed : []
