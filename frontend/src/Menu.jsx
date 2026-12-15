@@ -3,6 +3,7 @@ import Card from './components/Card'
 import Button from './components/Button'
 import Badge from './components/Badge'
 import Input from './components/Input'
+import MenuItemImage from './components/MenuItemImage'
 import { useNavigate } from 'react-router-dom'
 import ShopReviews from './ShopReviews'
 import { apiUrl } from './services/apiConfig'
@@ -180,8 +181,10 @@ function Menu({ shopId = '1', onBack, userRole = 'student' }) {
           menuItemId: item.menuItemId._id,
           name: item.menuItemId.name,
           category: item.menuItemId.category || '',
+          imageUrl: item.menuItemId.imageUrl || '',
           price: item.price ?? item.menuItemId.price,
           quantity: item.quantity,
+          shopId: item.menuItemId.shopId,
         })),
     )
   }, [userRole])
@@ -702,6 +705,7 @@ function Menu({ shopId = '1', onBack, userRole = 'student' }) {
             >
               {[1, 2, 3, 4, 5, 6].map((i) => (
                 <Card key={i} className="animate-pulse space-y-4">
+                  <div className="aspect-[4/3] w-full rounded-xl bg-border/50" />
                   <div className="flex items-start justify-between gap-4">
                     <div className="space-y-2 flex-1">
                       <div className="h-5 bg-border/60 rounded-md w-3/4"></div>
@@ -818,9 +822,20 @@ function Menu({ shopId = '1', onBack, userRole = 'student' }) {
                         <Card
                           key={item._id}
                           as="article"
-                          className="flex flex-col justify-between transition-all duration-200 hover:shadow-md hover:border-primary/40"
+                          className="group flex flex-col justify-between transition-all duration-200 hover:shadow-md hover:border-primary/40"
                         >
                           <div>
+                            <div className="mb-3.5 overflow-hidden rounded-xl border border-border/60 bg-surface-muted">
+                              <MenuItemImage
+                                src={item.imageUrl}
+                                name={item.name}
+                                shopName={shop?.name || currentShop?.name || ''}
+                                alt={item.name}
+                                loading="lazy"
+                                className="aspect-[4/3] w-full rounded-xl object-cover transition-transform duration-300 group-hover:scale-105"
+                              />
+                            </div>
+
                             <div className="flex items-start justify-between gap-3">
                               <div className="space-y-1 flex-1">
                                 <h4 className="text-base font-bold text-text">
@@ -958,20 +973,34 @@ function Menu({ shopId = '1', onBack, userRole = 'student' }) {
                       key={item.id}
                       className="flex flex-col gap-3 py-4 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:justify-between"
                     >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <h4 className="text-base font-bold text-text truncate">
-                            {item.name}
-                          </h4>
-                          {item.category && (
-                            <Badge variant="default" size="sm">
-                              {item.category}
-                            </Badge>
-                          )}
+                      <div className="flex min-w-0 flex-1 items-center gap-3">
+                        <MenuItemImage
+                          src={item.imageUrl}
+                          name={item.name}
+                          shopName={
+                            availableShops.find(
+                              (s) => String(s._id) === String(item.shopId),
+                            )?.name || ''
+                          }
+                          alt={item.name}
+                          loading="lazy"
+                          className="h-12 w-12 shrink-0 rounded-xl border border-border/60 object-cover"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <h4 className="text-base font-bold text-text truncate">
+                              {item.name}
+                            </h4>
+                            {item.category && (
+                              <Badge variant="default" size="sm">
+                                {item.category}
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="mt-0.5 text-xs text-muted-text">
+                            ₹{item.price} each
+                          </p>
                         </div>
-                        <p className="mt-0.5 text-xs text-muted-text">
-                          ₹{item.price} each
-                        </p>
                       </div>
 
                       <div className="flex items-center justify-between gap-4 sm:justify-end">
